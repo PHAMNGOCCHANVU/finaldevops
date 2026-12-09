@@ -1,0 +1,22 @@
+NODES = [
+  { name: "k3s-server", ip: "192.168.56.30", cpus: 2, mem: 3072 },
+  { name: "k3s-agent1", ip: "192.168.56.31", cpus: 1, mem: 2048 },
+  { name: "k3s-agent2", ip: "192.168.56.32", cpus: 1, mem: 2048 },
+]
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/ubuntu-24.04"
+  config.vm.box_check_update = false
+
+  NODES.each do |n|
+    config.vm.define n[:name] do |node|
+      node.vm.hostname = n[:name]
+      node.vm.network "private_network", ip: n[:ip]
+      node.vm.provider "virtualbox" do |vb|
+        vb.name = "dt11-#{n[:name]}"
+        vb.cpus = n[:cpus]
+        vb.memory = n[:mem]
+      end
+    end
+  end
+end

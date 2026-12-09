@@ -1,0 +1,16 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dt11-mlops
+spec:
+  rules:
+    - host: dt11-mlops.lab.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dt11-mlops
+                port:
+                  number: 80

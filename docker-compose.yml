@@ -1,0 +1,13 @@
+services:
+  mlops-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dt11-mlops-app
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=dev
+      - MODEL_VERSION=v1
+      - MODEL_PATH=app/models/model_v1.joblib
+    restart: unless-stopped

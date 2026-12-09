@@ -1,0 +1,60 @@
+stages:
+  - test
+  - security
+  - build
+  - deploy
+
+variables:
+  IMAGE_NAME: "zxuanreal/dt11-mlops-app"
+  IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
+
+unit_and_model_test:
+  stage: test
+  image: python:3.11-slim
+  script:
+    - pip install --no-cache-dir -r app/requirements.txt
+    - pytest -v app/tests
+
+container_security_scan:
+  stage: security
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  script:
+    - trivy config --exit-code 1 --severity HIGH,CRITICAL Dockerfile deploy/
+
+build_and_push_image:
+  stage: build
+  image: docker:27.3
+  services:
+    - docker:27.3-dind
+  script:
+    - docker build -t "$IMAGE_NAME:$IMAGE_TAG" -t "$IMAGE_NAME:latest" .
+    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
+    - docker push "$IMAGE_NAME:$IMAGE_TAG"
+    - docker push "$IMAGE_NAME:latest"
+  only:
+    - main
+
+deploy_staging:
+  stage: deploy
+  image: bitnami/kubectl:1.31
+  script:
+    - kubectl apply -k deploy/overlays/staging
+    - kubectl -n dt11-staging rollout status deployment/dt11-mlops-app --timeout=120s
+  environment:
+    name: staging
+  only:
+    - main
+
+deploy_production:
+  stage: deploy
+  image: bitnami/kubectl:1.31
+  script:
+    - kubectl apply -k deploy/overlays/prod
+    - kubectl -n dt11-prod rollout status deployment/dt11-mlops-app --timeout=120s
+  environment:
+    name: production
+  when: manual
+  only:
+    - main

@@ -1,0 +1,25 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: dt11-mlops-alerts
+spec:
+  groups:
+    - name: dt11-mlops-slo
+      rules:
+        - alert: MLOpsServiceDown
+          expr: up{job="dt11-mlops"} == 0 or absent(up{job="dt11-mlops"})
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Dịch vụ dự báo DT11 MLOps ngừng hoạt động"
+        - alert: MLOpsHighPredictionErrorRate
+          expr: |
+            sum(rate(mlops_predictions_total{status="error"}[5m]))
+            /
+            sum(rate(mlops_predictions_total[5m])) > 0.05
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Tỉ lệ lỗi dự báo vượt ngưỡng 5%"
