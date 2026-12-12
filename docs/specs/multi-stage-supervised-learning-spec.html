@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đặc tả Kỹ thuật: Multi-stage Supervised Learning — DT11 MLOps</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --stage1: #7c3aed;
+      --stage2: #0284c7;
+      --stage3: #059669;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    .layout {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .toc {
+        position: static !important;
+      }
+    }
+
+    .toc {
+      position: sticky;
+      top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .toc h2 {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc li {
+      margin-bottom: 6px;
+    }
+
+    .toc a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.92rem;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .toc a:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      min-width: 0;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      line-height: 1.25;
+    }
+
+    .hero p {
+      margin: 0;
+      color: #dbeafe;
+      font-size: 0.98rem;
+    }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+    }
+
+    section.card h2 {
+      margin: 0 0 14px;
+      font-size: 1.25rem;
+      color: var(--text);
+      border-bottom: 2px solid var(--surface-alt);
+      padding-bottom: 8px;
+    }
+
+    section.card h3 {
+      margin: 18px 0 8px;
+      font-size: 1.04rem;
+      color: #1e293b;
+    }
+
+    p {
+      margin: 8px 0 12px;
+    }
+
+    code {
+      font-family: Consolas, "Cascadia Code", Menlo, monospace;
+      font-size: 0.88em;
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      margin: 10px 0 14px;
+    }
+
+    .callout {
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      padding: 12px 16px;
+      border-radius: 0 10px 10px 0;
+      margin: 12px 0;
+      font-size: 0.95rem;
+    }
+
+    .callout.warn {
+      border-left-color: var(--warn);
+      background: var(--warn-soft);
+    }
+
+    .callout.accent {
+      border-left-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .kpi {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: var(--surface-alt);
+    }
+
+    .kpi .label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .kpi .value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin: 4px 0;
+      color: var(--text);
+    }
+
+    .kpi .sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 16px;
+      font-size: 0.92rem;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    tr:nth-child(even) td {
+      background: #fcfdff;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .pill.s1 {
+      background: var(--stage1);
+    }
+
+    .pill.s2 {
+      background: var(--stage2);
+    }
+
+    .pill.s3 {
+      background: var(--stage3);
+    }
+
+    .checklist {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0;
+    }
+
+    .checklist li {
+      position: relative;
+      padding: 8px 10px 8px 34px;
+      margin-bottom: 6px;
+      background: var(--surface-alt);
+      border-radius: 8px;
+      font-size: 0.94rem;
+    }
+
+    .checklist li::before {
+      content: "☐";
+      position: absolute;
+      left: 11px;
+      top: 7px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 12px;
+      margin-top: 10px;
+    }
+
+    .roadmap {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .phase-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: #ffffff;
+      border-top: 4px solid var(--primary);
+    }
+
+    .phase-box.p2 {
+      border-top-color: var(--stage2);
+    }
+
+    .phase-box.p3 {
+      border-top-color: var(--stage3);
+    }
+
+    .phase-box.p4 {
+      border-top-color: var(--stage1);
+    }
+
+    .phase-box h4 {
+      margin: 0 0 8px;
+      font-size: 0.98rem;
+    }
+
+    .phase-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="layout">
+    <aside class="toc" aria-label="Mục lục">
+      <h2>Mục lục đặc tả</h2>
+      <ul>
+        <li><a href="#tong-quan">1. Tổng quan định hướng</a></li>
+        <li><a href="#kien-truc">2. Kiến trúc & Luồng dữ liệu</a></li>
+        <li><a href="#hang-muc-1">3. Tầng ML & Huấn luyện</a></li>
+        <li><a href="#hang-muc-2">4. Bảng điểm & Dữ liệu</a></li>
+        <li><a href="#hang-muc-3">5. Backend API & Router</a></li>
+        <li><a href="#hang-muc-4">6. Giao diện Web UI</a></li>
+        <li><a href="#hang-muc-5">7. Kiểm thử, Monitoring & CI/CD</a></li>
+        <li><a href="#lo-trinh">8. Lộ trình & Nghiệm thu</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <header class="hero">
+        <div class="hero-meta">
+          <span class="badge">DT11 — MLOps: Dự báo kết quả học tập</span>
+          <span class="badge">COMP1704 – Nhập môn DevOps</span>
+          <span class="badge">Kiến trúc: Multi-stage Supervised Learning</span>
+        </div>
+        <h1>Đặc tả Triển khai Hệ thống Dự báo Học lực Đa Giai đoạn</h1>
+        <p>
+          Chuyển đổi từ mô hình đơn lẻ sang hệ thống cảnh báo sớm tiến triển theo 3 mốc kỳ học
+          (<code>model_stage1</code> → <code>model_stage2</code> → <code>model_stage3</code>), tích hợp
+          nhập điểm giáo viên, bảng điểm theo kỳ, Auto-Routing API, Monitoring và CI/CD.
+        </p>
+      </header>
+
+      <!-- 1. TỔNG QUAN -->
+      <section id="tong-quan" class="card">
+        <h2>1. Tổng quan định hướng & Cơ sở khoa học</h2>
+        <p>
+          Trong bài toán gốc từ tập dữ liệu <code>data/student/student-mat.csv</code> (395 học sinh),
+          khi loại bỏ hoàn toàn hai cột điểm thành phần <code>G1</code> và <code>G2</code> để dự báo sớm nhãn
+          <code>performance</code> (<code>Gioi</code>, <code>Kha</code>, <code>Trung_binh</code>, <code>Yeu</code>)
+          từ <code>G3</code>, các đặc trưng nhân khẩu học và hành vi có tương quan tuyến tính rất yếu
+          (<code>|r| &lt;= 0.3604</code>). Do đó mô hình đơn lẻ gặp hiện tượng overfitting nặng (Training Macro F1
+          = <code>1.0000</code>, CV Validation F1 = <code>0.4070</code>, Test F1 = <code>0.3479</code>).
+        </p>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="label">Tương quan đầu năm (không G1, G2)</div>
+            <div class="value">|r| ≤ 0.36</div>
+            <div class="sub">Mạnh nhất là <code>failures</code> (-0.3604)</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Tương quan sau G1</div>
+            <div class="value">r = +0.8015</div>
+            <div class="sub">Điểm kỳ 1 giúp tăng mạnh độ chính xác</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Tương quan sau G1 &amp; G2</div>
+            <div class="value">r = +0.9049</div>
+            <div class="sub">Chốt cảnh báo trước kỳ thi cuối kỳ G3</div>
+          </div>
+        </div>
+
+        <p>
+          Định hướng <strong>Multi-stage Supervised Learning (Progressive Early Warning System)</strong> giải quyết bài
+          toán theo đúng tiến trình năm học bằng <strong>3 mô hình chuyên biệt</strong>:
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Giai đoạn / Model</th>
+              <th>Thời điểm nghiệp vụ</th>
+              <th>Đầu vào (Features)</th>
+              <th>Mục tiêu sử dụng</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="pill s1">Stage 1</span><br /><code>model_stage1.joblib</code></td>
+              <td>Đầu năm học (trước khi thi <code>G1</code>)</td>
+              <td>Chỉ hồ sơ nền tảng <code>X_base</code> (không có <code>G1, G2</code>)</td>
+              <td>Cảnh báo rủi ro sớm nhất cho cố vấn học tập / giáo viên.</td>
+            </tr>
+            <tr>
+              <td><span class="pill s2">Stage 2</span><br /><code>model_stage2.joblib</code></td>
+              <td>Sau khi giáo viên nhập điểm <code>G1</code> (trước <code>G2</code>)</td>
+              <td><code>X_base + G1</code></td>
+              <td>Đánh giá lại học lực giữa kỳ, vẫn đủ thời gian can thiệp.</td>
+            </tr>
+            <tr>
+              <td><span class="pill s3">Stage 3</span><br /><code>model_stage3.joblib</code></td>
+              <td>Sau khi giáo viên nhập điểm <code>G1</code> và <code>G2</code> (trước <code>G3</code>)</td>
+              <td><code>X_base + G1 + G2</code></td>
+              <td>Dự báo cuối kỳ với độ tin cậy cao trước khi chốt <code>G3</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout warn">
+          <strong>Phân biệt quan trọng giữa Inference và Retraining:</strong>
+          Khi giáo viên nhập <code>G1</code> hoặc <code>G2</code> cho học sinh <em>đang học</em>, hệ thống thực hiện
+          <strong>Auto-Routing Inference</strong> sang <code>model_stage2</code> / <code>model_stage3</code> (chưa
+          retrain ngay vì học sinh chưa có nhãn thật <code>G3</code>).
+          Việc <strong>Retraining</strong> cả 3 mô hình chỉ chạy theo chu kỳ cuối năm học sau khi đã thu thập đầy đủ
+          điểm thật <code>G3</code>.
+        </div>
+      </section>
+
+      <!-- 2. KIẾN TRÚC -->
+      <section id="kien-truc" class="card">
+        <h2>2. Kiến trúc &amp; Luồng dữ liệu hệ thống</h2>
+        <p>
+          Sơ đồ dưới đây mô tả luồng xử lý từ lúc giáo viên thao tác trên giao diện nhập điểm cho đến khi Model Router
+          chọn đúng stage, lưu lịch sử dự báo và đẩy metrics sang Prometheus/Grafana.
+        </p>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 980 340" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img"
+            aria-label="Sơ đồ luồng Multi-stage Supervised Learning">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+              </marker>
+              <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e" />
+              </marker>
+            </defs>
+
+            <!-- UI -->
+            <rect x="16" y="75" width="165" height="90" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2" />
+            <text x="98" y="106" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">Web UI (Giáo
+              viên)</text>
+            <text x="98" y="126" text-anchor="middle" font-size="11" fill="#334155">Chọn kỳ / Nhập G1, G2, G3</text>
+            <text x="98" y="143" text-anchor="middle" font-size="11" fill="#334155">Xem Bảng điểm &amp; Lịch sử</text>
+
+            <!-- API -->
+            <rect x="220" y="75" width="175" height="90" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="2" />
+            <text x="307" y="103" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">FastAPI
+              Backend</text>
+            <text x="307" y="122" text-anchor="middle" font-size="11" fill="#475569">PUT /students/{id}/grades</text>
+            <text x="307" y="139" text-anchor="middle" font-size="11" fill="#475569">POST /predict + Pydantic</text>
+            <text x="307" y="155" text-anchor="middle" font-size="10.5" fill="#b45309">Check: có G2 phải có G1</text>
+
+            <!-- Router -->
+            <rect x="435" y="75" width="145" height="90" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2" />
+            <text x="507" y="106" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">Stage
+              Router</text>
+            <text x="507" y="125" text-anchor="middle" font-size="11" fill="#78350f">G1=None, G2=None → S1</text>
+            <text x="507" y="141" text-anchor="middle" font-size="11" fill="#78350f">G1!=None, G2=None → S2</text>
+            <text x="507" y="157" text-anchor="middle" font-size="11" fill="#78350f">G1!=None, G2!=None → S3</text>
+
+            <!-- 3 Models -->
+            <rect x="625" y="20" width="165" height="54" rx="9" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />
+            <text x="707" y="43" text-anchor="middle" font-size="12" font-weight="700"
+              fill="#5b21b6">model_stage1.joblib</text>
+            <text x="707" y="60" text-anchor="middle" font-size="10.5" fill="#4c1d95">Features: X_base</text>
+
+            <rect x="625" y="93" width="165" height="54" rx="9" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+            <text x="707" y="116" text-anchor="middle" font-size="12" font-weight="700"
+              fill="#075985">model_stage2.joblib</text>
+            <text x="707" y="133" text-anchor="middle" font-size="10.5" fill="#0c4a6e">Features: X_base + G1</text>
+
+            <rect x="625" y="166" width="165" height="54" rx="9" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+            <text x="707" y="189" text-anchor="middle" font-size="12" font-weight="700"
+              fill="#065f46">model_stage3.joblib</text>
+            <text x="707" y="206" text-anchor="middle" font-size="10.5" fill="#064e3b">Features: X_base + G1 + G2</text>
+
+            <!-- DB & Monitoring -->
+            <rect x="825" y="35" width="140" height="72" rx="9" fill="#f1f5f9" stroke="#475569" stroke-width="1.8" />
+            <text x="895" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">SQLite
+              Database</text>
+            <text x="895" y="77" text-anchor="middle" font-size="10.5" fill="#475569">gradebooks &amp;</text>
+            <text x="895" y="92" text-anchor="middle" font-size="10.5" fill="#475569">prediction_history</text>
+
+            <rect x="825" y="130" width="140" height="72" rx="9" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8" />
+            <text x="895" y="155" text-anchor="middle" font-size="12" font-weight="700" fill="#115e59">Monitoring</text>
+            <text x="895" y="172" text-anchor="middle" font-size="10.5" fill="#134e4a">Prometheus /metrics</text>
+            <text x="895" y="187" text-anchor="middle" font-size="10.5" fill="#134e4a">label stage="stage1..3"</text>
+
+            <!-- Retraining loop -->
+            <rect x="220" y="248" width="570" height="66" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"
+              stroke-dasharray="6 4" />
+            <text x="505" y="274" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f766e">Chu kỳ
+              Retraining Cuối Năm (Khi đã có điểm thật G3)</text>
+            <text x="505" y="294" text-anchor="middle" font-size="11" fill="#134e4a">
+              Export (X_base, G1, G2, G3) → scripts/train_stages.py → Quality Gate (F1_S3 &gt; F1_S2 &gt; F1_S1) → Build
+              &amp; Deploy K8s
+            </text>
+
+            <!-- Arrows -->
+            <line x1="181" y1="120" x2="218" y2="120" stroke="#475569" stroke-width="2" marker-end="url(#arrow)" />
+            <line x1="395" y1="120" x2="433" y2="120" stroke="#475569" stroke-width="2" marker-end="url(#arrow)" />
+            <line x1="580" y1="98" x2="623" y2="49" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="580" y1="120" x2="623" y2="120" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="580" y1="142" x2="623" y2="191" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="790" y1="71" x2="823" y2="71" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="790" y1="166" x2="823" y2="166" stroke="#0f766e" stroke-width="1.8"
+              marker-end="url(#arrow-green)" />
+            <line x1="895" y1="107" x2="895" y2="281" stroke="#0f766e" stroke-width="1.6" stroke-dasharray="5 3" />
+            <line x1="895" y1="281" x2="792" y2="281" stroke="#0f766e" stroke-width="1.6" stroke-dasharray="5 3"
+              marker-end="url(#arrow-green)" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- 3. HẠNG MỤC 1 -->
+      <section id="hang-muc-1" class="card">
+        <h2>3. Hạng mục 1 — Tầng ML, Dữ liệu &amp; Huấn luyện 3 Stage</h2>
+        <p><strong>Phạm vi tệp:</strong> <code>notebooks/02.preprocessing.ipynb</code>,
+          <code>notebooks/03.feature_enginering.ipynb</code>, <code>notebooks/04.training_model.ipynb</code>,
+          <code>scripts/train_stages.py</code> (mới), <code>app/models/</code>.</p>
+        <ul class="checklist">
+          <li><strong>Đồng bộ bộ đặc trưng giữa Notebook và App:</strong> Chốt danh sách đặc trưng dùng chung (hiện tại
+            notebook dùng 33 cột của <code>student-mat.csv</code>, còn <code>app/schemas/prediction.py</code> đang dùng
+            3 cột mẫu <code>attendance_rate</code>, <code>assignment_score</code>, <code>midterm_score</code>). Có thể
+            giữ bộ đặc trưng nền cốt lõi + biến tạo mới (<code>total_support</code>, <code>total_alcohol</code>,
+            <code>parent_education</code>) cho API/UI.</li>
+          <li><strong>Khắc phục Overfitting ở Random Forest:</strong> Siết lại không gian tham số trong
+            <code>RandomizedSearchCV</code> (<code>max_depth</code> trong <code>[3, 4, 5, 6]</code>,
+            <code>min_samples_leaf</code> trong <code>[5, 8, 10, 15]</code>, <code>max_features="sqrt"</code>), dùng
+            <code>RepeatedStratifiedKFold</code> để ổn định điểm CV trên 316 mẫu train.</li>
+          <li><strong>Huấn luyện &amp; đóng gói 3 Pipeline độc lập:</strong> Xuất trọn bộ
+            <code>Pipeline(preprocessor + selector + classifier)</code> cho <code>model_stage1.joblib</code>,
+            <code>model_stage2.joblib</code>, <code>model_stage3.joblib</code> vào <code>app/models/</code>.</li>
+          <li><strong>Đánh giá công bằng trên cùng tập Test:</strong> Dùng chung
+            <code>train_test_split(..., random_state=42, stratify=y)</code> để xuất bảng so sánh <code>Accuracy</code>,
+            <code>Macro F1</code>, <code>CV Gap</code> giữa Stage 1, Stage 2, Stage 3.</li>
+          <li><strong>Tạo file <code>app/models/model_metadata.json</code> &amp; script
+              <code>scripts/train_stages.py</code>:</strong> Lưu version, danh sách feature từng stage, metric và áp
+            dụng <em>Quality Gate</em> (<code>F1_stage3 &gt; F1_stage2 &gt; F1_stage1</code>) trước khi đóng gói Docker.
+          </li>
+        </ul>
+      </section>
+
+      <!-- 4. HẠNG MỤC 2 -->
+      <section id="hang-muc-2" class="card">
+        <h2>4. Hạng mục 2 — Thiết kế lại Bảng điểm &amp; Lưu trữ Dữ liệu (SQLite)</h2>
+        <p>
+          <strong>Công nghệ lưu trữ:</strong> <strong>SQLite</strong> (tệp <code>data/app.db</code>, cấu hình qua biến
+          môi trường
+          <code>DATABASE_URL=sqlite:///data/app.db</code>; bật <code>PRAGMA foreign_keys = ON</code> và
+          <code>PRAGMA journal_mode = WAL</code> để hỗ trợ đọc/ghi đồng thời ổn định).
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Bảng</th>
+              <th>Các cột chính cần thiết kế</th>
+              <th>Ràng buộc &amp; Mục đích nghiệp vụ</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>students</code></td>
+              <td><code>id</code>, <code>student_code</code>, <code>full_name</code>, <code>class_name</code>, các thuộc
+                tính hồ sơ <code>X_base</code> (<code>school</code>, <code>sex</code>, <code>age</code>,
+                <code>studytime</code>, <code>failures</code>, <code>absences</code>...)</td>
+              <td>Lưu hồ sơ nền tảng cố định để giáo viên chỉ cần nhập điểm mà không phải nhập lại 30+ thông tin nhân
+                khẩu học mỗi lần.</td>
+            </tr>
+            <tr>
+              <td><code>gradebooks</code></td>
+              <td><code>id</code>, <code>student_id</code> (FK), <code>academic_year</code>, <code>current_stage</code>
+                (<code>1|2|3</code>), <code>g1</code>, <code>g2</code>, <code>g3</code>, <code>updated_by</code>,
+                <code>updated_at</code></td>
+              <td>Thang điểm <code>0.0 – 20.0</code> (nullable khi chưa thi). Ràng buộc: <code>g2 IS NOT NULL</code> yêu
+                cầu <code>g1 IS NOT NULL</code>. Cột <code>g3</code> dùng làm ground truth để retrain.</td>
+            </tr>
+            <tr>
+              <td><code>prediction_history</code></td>
+              <td><code>id</code>, <code>student_id</code> (FK), <code>stage_used</code>
+                (<code>stage1|stage2|stage3</code>), <code>predicted_label</code>, <code>confidence</code>,
+                <code>probabilities_json</code>, <code>model_version</code>, <code>created_at</code></td>
+              <td>Lưu snapshot mỗi lần cập nhật điểm để so sánh sự dịch chuyển dự báo (ví dụ: đầu năm dự báo
+                <em>Yếu</em> → sau G1 lên <em>Trung bình</em>).</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="callout">
+          <strong>Lưu ý triển khai SQLite trên Docker &amp; Kubernetes:</strong>
+          Cần mount Volume / PersistentVolumeClaim (PVC) vào thư mục chứa tệp <code>data/app.db</code> (đảm bảo quyền
+          ghi cho non-root user <code>uid 10001</code>) để không mất dữ liệu bảng điểm và lịch sử dự báo khi
+          Pod/Container khởi động lại.
+        </div>
+      </section>
+
+      <!-- 5. HẠNG MỤC 3 -->
+      <section id="hang-muc-3" class="card">
+        <h2>5. Hạng mục 3 — Nâng cấp Backend API &amp; Model Router</h2>
+        <p><strong>Phạm vi tệp:</strong> <code>app/schemas/prediction.py</code>,
+          <code>app/services/model_service.py</code>, <code>app/routes/prediction.py</code>, <code>app/main.py</code>,
+          <code>app/core/config.py</code>.</p>
+        <ul class="checklist">
+          <li><strong>Cập nhật Schema (<code>app/schemas/prediction.py</code>):</strong> Hỗ trợ
+            <code>g1: Optional[float] = Field(None, ge=0.0, le=20.0)</code>,
+            <code>g2: Optional[float] = Field(None, ge=0.0, le=20.0)</code> và
+            <code>semester_stage: Optional[int]</code>. Thêm Pydantic <code>@model_validator</code> trả lỗi
+            <code>422</code> nếu có <code>g2</code> mà thiếu <code>g1</code>.</li>
+          <li><strong>Mở rộng <code>PredictionResponse</code>:</strong> Trả về thêm <code>stage_used</code>
+            (<code>"stage1"|"stage2"|"stage3"</code>), <code>predicted_label</code>
+            (<code>Gioi|Kha|Trung_binh|Yeu</code>), <code>confidence</code> (xác suất lớp cao nhất), và
+            <code>probabilities</code> (phân phối 4 lớp).</li>
+          <li><strong>Model Registry &amp; Auto-Routing (<code>app/services/model_service.py</code>):</strong> Nạp đồng
+            thời 3 artifact <code>model_stage1/2/3.joblib</code> trong <code>lifespan</code> của
+            <code>app/main.py</code>; xây dựng hàm <code>resolve_stage(g1, g2)</code> và chuyển đổi payload thành
+            DataFrame đúng thứ tự cột của Pipeline.</li>
+          <li><strong>Endpoint nhập điểm &amp; bảng điểm (<code>app/routes/prediction.py</code>):</strong>
+            <ul>
+              <li><code>GET /students</code> &amp; <code>GET /students/{id}/gradebook</code>: Lấy danh sách bảng điểm
+                kèm dự báo hiện tại.</li>
+              <li><code>PUT /students/{id}/grades</code>: Lưu điểm <code>G1</code>/<code>G2</code>/<code>G3</code> từ
+                giáo viên, tự động gọi stage tương ứng khi chưa có <code>G3</code>, ghi <code>prediction_history</code>.
+              </li>
+              <li><code>GET /health</code> &amp; <code>GET /model-info</code>: Báo trạng thái nạp, danh sách features và
+                metadata của cả 3 stage.</li>
+            </ul>
+          </li>
+        </ul>
+
+        <pre># Quy tắc Auto-Routing cốt lõi trong ModelService
+def resolve_stage(g1: float | None, g2: float | None) -> str:
+    if g2 is not None and g1 is None:
+        raise ValueError("Không thể dự báo Stage 3 khi chưa có điểm G1")
+    if g1 is None and g2 is None:
+        return "stage1"   # Đầu năm học
+    if g1 is not None and g2 is None:
+        return "stage2"   # Sau kỳ 1
+    return "stage3"       # Sau kỳ 2</pre>
+      </section>
+
+      <!-- 6. HẠNG MỤC 4 -->
+      <section id="hang-muc-4" class="card">
+        <h2>6. Hạng mục 4 — Chức năng Nhập điểm &amp; Giao diện Web UI</h2>
+        <p><strong>Phạm vi tệp:</strong> <code>app/static/index.html</code> (hoặc giao diện frontend gắn với FastAPI).
+        </p>
+        <ul class="checklist">
+          <li><strong>Bộ chọn Kỳ học / Giai đoạn (Semester Selector):</strong> Cho phép giáo viên chọn mốc đánh giá
+            (<code>Đầu năm – Chưa có điểm</code>, <code>Kỳ 1 – Đã có G1</code>, <code>Kỳ 2 – Đã có G1 &amp; G2</code>,
+            <code>Cuối năm – Nhập G3 thật</code>), tự động khóa/mở ô nhập điểm tương ứng.</li>
+          <li><strong>Form nhập điểm theo lớp / học sinh:</strong> Hỗ trợ nhập nhanh điểm <code>G1</code>,
+            <code>G2</code>, <code>G3</code> (thang <code>0–20</code>) kèm kiểm tra hợp lệ phía client trước khi gọi
+            <code>PUT /students/{id}/grades</code>.</li>
+          <li><strong>Thiết kế lại Bảng điểm tích hợp Cảnh báo:</strong> Hiển thị trên cùng một hàng: <em>Mã HS | Họ tên
+              | G1 | G2 | G3 | Stage áp dụng (badge màu) | Dự báo học lực | Độ tin cậy (%) | Trạng thái cảnh báo</em>.
+          </li>
+          <li><strong>Panel Lịch sử biến động dự báo:</strong> Khi bấm vào từng học sinh, hiển thị tiến trình
+            <code>Stage 1 → Stage 2 → Stage 3 → G3 thực tế</code> để giáo viên đánh giá hiệu quả can thiệp.</li>
+        </ul>
+      </section>
+
+      <!-- 7. HẠNG MỤC 5 -->
+      <section id="hang-muc-5" class="card">
+        <h2>7. Hạng mục 5 — Kiểm thử, Monitoring &amp; CI/CD MLOps</h2>
+        <p><strong>Phạm vi tệp:</strong> <code>app/tests/test_app.py</code>,
+          <code>monitoring/prometheus-rules.yaml</code>, <code>monitoring/grafana-dashboard.json</code>,
+          <code>Dockerfile</code>, <code>.gitlab-ci.yml</code>.</p>
+        <ul class="checklist">
+          <li><strong>Kiểm thử tự động (<code>app/tests/test_app.py</code>):</strong>
+            <ul>
+              <li>Test routing đủ 3 kịch bản: thiếu <code>G1, G2</code> → <code>stage1</code>; chỉ có <code>G1</code> →
+                <code>stage2</code>; có cả <code>G1, G2</code> → <code>stage3</code>.</li>
+              <li>Test validation lỗi <code>422</code>: có <code>G2</code> nhưng thiếu <code>G1</code>, điểm âm hoặc
+                <code>&gt; 20</code>.</li>
+              <li>Test tích hợp endpoint nhập điểm cập nhật bảng điểm và sinh bản ghi trong
+                <code>prediction_history</code>.</li>
+            </ul>
+          </li>
+          <li><strong>Prometheus Metrics theo Stage (<code>app/services/model_service.py</code>):</strong> Bổ sung label
+            <code>stage="stage1|stage2|stage3"</code> vào <code>mlops_model_loaded</code>,
+            <code>mlops_predictions_total</code> và <code>mlops_prediction_duration_seconds_sum</code>.</li>
+          <li><strong>Cập nhật Grafana &amp; Alert Rules (<code>monitoring/</code>):</strong> Thêm biểu đồ tỷ lệ request
+            và độ trễ tách theo từng stage trên <code>grafana-dashboard.json</code>; cập nhật rule cảnh báo trong
+            <code>prometheus-rules.yaml</code> nếu bất kỳ model stage nào chưa load (<code>== 0</code>) hoặc tỷ lệ lỗi
+            tăng.</li>
+          <li><strong>Đóng gói &amp; CI/CD (<code>Dockerfile</code>, <code>.gitlab-ci.yml</code>):</strong> Chạy
+            <code>scripts/train_stages.py</code> (hoặc kiểm tra tồn tại cả 3 file <code>model_stage1/2/3.joblib</code> +
+            Quality Gate), chạy <code>pytest</code>, quét <code>trivy</code> rồi deploy qua Kustomize
+            (<code>deploy/</code>).</li>
+        </ul>
+      </section>
+
+      <!-- 8. LỘ TRÌNH & NGHIỆM THU -->
+      <section id="lo-trinh" class="card">
+        <h2>8. Lộ trình triển khai &amp; Tiêu chí nghiệm thu</h2>
+        <div class="roadmap">
+          <div class="phase-box">
+            <h4>Pha 1: ML &amp; 3 Artifacts</h4>
+            <ul>
+              <li>Chốt schema đặc trưng đồng nhất</li>
+              <li>Tạo <code>scripts/train_stages.py</code></li>
+              <li>Sinh 3 <code>.joblib</code> + <code>model_metadata.json</code></li>
+              <li>Đạt Quality Gate <code>F1_S3 &gt; F1_S2 &gt; F1_S1</code></li>
+            </ul>
+          </div>
+          <div class="phase-box p2">
+            <h4>Pha 2: DB &amp; API Routing</h4>
+            <ul>
+              <li>Khởi tạo SQLite (<code>students</code>, <code>gradebooks</code>, <code>prediction_history</code>)</li>
+              <li>Load 3 model trong <code>ModelService</code></li>
+              <li>Viết Auto-Router &amp; API nhập điểm</li>
+              <li>Cập nhật <code>/health</code>, <code>/model-info</code></li>
+            </ul>
+          </div>
+          <div class="phase-box p3">
+            <h4>Pha 3: UI Nhập điểm</h4>
+            <ul>
+              <li>Nâng cấp <code>app/static/index.html</code></li>
+              <li>Bộ chọn kỳ học + form nhập <code>G1/G2/G3</code></li>
+              <li>Bảng điểm hiển thị Stage &amp; Confidence</li>
+              <li>Xem lịch sử dự báo theo học sinh</li>
+            </ul>
+          </div>
+          <div class="phase-box p4">
+            <h4>Pha 4: Test &amp; MLOps</h4>
+            <ul>
+              <li>Bổ sung <code>pytest</code> cho cả 3 stage</li>
+              <li>Thêm label <code>stage</code> cho Prometheus</li>
+              <li>Cập nhật Grafana &amp; <code>prometheus-rules.yaml</code></li>
+              <li>Kiểm tra CI/CD pass <code>pytest</code> &amp; <code>trivy</code></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout accent">
+          <strong>Tiêu chí nghiệm thu cuối cùng:</strong> Khi giáo viên nhập điểm cho một học sinh từ đầu năm đến cuối
+          năm, giao diện và API tự động chuyển mạch mượt mà
+          <code>model_stage1</code> → <code>model_stage2</code> → <code>model_stage3</code>, độ chính xác/tin cậy tăng
+          dần theo từng mốc, toàn bộ lịch sử được lưu vết,
+          Prometheus ghi nhận tách biệt metric theo từng <code>stage</code>, và pipeline CI/CD vượt qua toàn bộ test +
+          security scan.
+        </div>
+      </section>
+
+      <footer>
+        Tài liệu đặc tả kỹ thuật — Dự án DT11 (COMP1704) · Lưu tại
+        <code>docs/specs/multi-stage-supervised-learning-spec.html</code>
+      </footer>
+    </main>
+  </div>
+</body>
+
+</html>

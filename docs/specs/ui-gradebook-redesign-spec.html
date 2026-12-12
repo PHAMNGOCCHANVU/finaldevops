@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đặc tả Tái thiết kế UI Bảng điểm &amp; Nhập điểm Theo lớp — DT11 MLOps</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --stage1: #7c3aed;
+      --stage2: #0284c7;
+      --stage3: #059669;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    .layout {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .toc {
+        position: static !important;
+      }
+    }
+
+    .toc {
+      position: sticky;
+      top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .toc h2 {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc li {
+      margin-bottom: 6px;
+    }
+
+    .toc a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.92rem;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .toc a:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      min-width: 0;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 1.7rem;
+      line-height: 1.25;
+    }
+
+    .hero p {
+      margin: 0;
+      color: #dbeafe;
+      font-size: 0.98rem;
+    }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+    }
+
+    section.card h2 {
+      margin: 0 0 14px;
+      font-size: 1.25rem;
+      color: var(--text);
+      border-bottom: 2px solid var(--surface-alt);
+      padding-bottom: 8px;
+    }
+
+    section.card h3 {
+      margin: 18px 0 8px;
+      font-size: 1.04rem;
+      color: #1e293b;
+    }
+
+    p {
+      margin: 8px 0 12px;
+    }
+
+    code {
+      font-family: Consolas, "Cascadia Code", Menlo, monospace;
+      font-size: 0.88em;
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      margin: 10px 0 14px;
+    }
+
+    .callout {
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      padding: 12px 16px;
+      border-radius: 0 10px 10px 0;
+      margin: 12px 0;
+      font-size: 0.95rem;
+    }
+
+    .callout.warn {
+      border-left-color: var(--warn);
+      background: var(--warn-soft);
+    }
+
+    .callout.accent {
+      border-left-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .callout.danger {
+      border-left-color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .kpi {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: var(--surface-alt);
+    }
+
+    .kpi .label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .kpi .value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 4px 0;
+      color: var(--text);
+    }
+
+    .kpi .sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 16px;
+      font-size: 0.92rem;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    tr:nth-child(even) td {
+      background: #fcfdff;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .tag.del {
+      background: var(--danger);
+    }
+
+    .tag.edit {
+      background: var(--warn);
+    }
+
+    .tag.add {
+      background: var(--stage3);
+    }
+
+    .tag.s1 {
+      background: var(--stage1);
+    }
+
+    .tag.s2 {
+      background: var(--stage2);
+    }
+
+    .tag.s3 {
+      background: var(--stage3);
+    }
+
+    .checklist {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0;
+    }
+
+    .checklist li {
+      position: relative;
+      padding: 8px 10px 8px 34px;
+      margin-bottom: 6px;
+      background: var(--surface-alt);
+      border-radius: 8px;
+      font-size: 0.94rem;
+    }
+
+    .checklist li::before {
+      content: "☐";
+      position: absolute;
+      left: 11px;
+      top: 7px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 12px;
+      margin-top: 10px;
+    }
+
+    .wireframe {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #f8fafc;
+      padding: 16px;
+      margin: 12px 0;
+    }
+
+    .wf-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .wf-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
+
+    .wf-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 760px) {
+      .wf-kpis {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .wf-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="layout">
+    <aside class="toc" aria-label="Mục lục">
+      <h2>Mục lục đặc tả</h2>
+      <ul>
+        <li><a href="#tong-quan">1. Tổng quan &amp; Mục tiêu</a></li>
+        <li><a href="#danh-muc-thay-doi">2. Danh mục Xóa / Sửa / Thêm</a></li>
+        <li><a href="#bo-cuc-moi">3. Bố cục Giao diện Mới</a></li>
+        <li><a href="#luong-nghiep-vu">4. Luồng Nhập điểm Theo lớp</a></li>
+        <li><a href="#backend-api">5. Hợp đồng Backend &amp; Seed Data</a></li>
+        <li><a href="#nghiem-thu">6. Kiểm thử &amp; Nghiệm thu</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <header class="hero">
+        <div class="hero-meta">
+          <span class="badge">DT11 — MLOps: Dự báo kết quả học tập</span>
+          <span class="badge">Phiên bản đặc tả: UI v2.1 (Batch Inline Gradebook)</span>
+          <span class="badge">Cập nhật từ: multi-stage-supervised-learning-spec.html</span>
+        </div>
+        <h1>Đặc tả Tái thiết kế UI Bảng điểm &amp; Luồng Nhập điểm Theo lớp</h1>
+        <p>
+          Tinh gọn giao diện giáo viên, chuyển sang nhập điểm trực tiếp trên bảng <em>Bảng điểm &amp; Cảnh báo Học lực</em>
+          theo từng lớp, bắt buộc hoàn tất 100% học sinh trong một kỳ trước khi mở kỳ kế tiếp và lưu đồng bộ qua nút
+          <code>Lưu thay đổi</code>.
+        </p>
+      </header>
+
+      <!-- 1. TỔNG QUAN -->
+      <section id="tong-quan" class="card">
+        <h2>1. Tổng quan &amp; Mục tiêu chỉnh sửa</h2>
+        <p>
+          Dựa trên phản hồi trực quan từ ảnh chụp giao diện thực tế (đánh dấu đỏ = xóa, xanh lá = thêm mới) và các quyết
+          định đã thống nhất, giao diện tại <code>app/static/index.html</code> được tái thiết kế để phục vụ đúng nghiệp
+          vụ nhập điểm của giáo viên theo từng lớp và từng kỳ học:
+        </p>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="label">1. Giao diện tinh gọn</div>
+            <div class="value">Chỉ giữ không gian nghiệp vụ</div>
+            <div class="sub">Loại bỏ header kỹ thuật, tab thử nghiệm API và nút thêm HS thừa.</div>
+          </div>
+          <div class="kpi">
+            <div class="label">2. Chọn theo Lớp</div>
+            <div class="value">Dropdown <code>Lớp</code></div>
+            <div class="sub">Thay <code>Tất cả lớp</code> bằng chọn 1 lớp cụ thể; 4 thẻ KPI tính theo lớp đang chọn.</div>
+          </div>
+          <div class="kpi">
+            <div class="label">3. Nhập điểm Inline + Batch</div>
+            <div class="value">Nút <code>Lưu thay đổi</code></div>
+            <div class="sub">Nhập trực tiếp trong bảng (có thanh cuộn dọc); đủ 100% HS trong kỳ mới mở kỳ tiếp theo.</div>
+          </div>
+          <div class="kpi">
+            <div class="label">4. Xem xác suất theo Stage</div>
+            <div class="value">Tab Stage 1 / 2 / 3</div>
+            <div class="sub">Thay danh sách timeline lịch sử bằng 3 tab chuyển đổi trực tiếp trên biểu đồ xác suất.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. DANH MỤC THAY ĐỔI -->
+      <section id="danh-muc-thay-doi" class="card">
+        <h2>2. Danh mục Thay đổi Giao diện (Xóa / Sửa / Thêm)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 110px;">Loại</th>
+              <th style="width: 240px;">Vùng / Thành phần</th>
+              <th>Quy cách chi tiết</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="tag del">Xóa</span></td>
+              <td>Header card trên cùng</td>
+              <td>Xóa toàn bộ thanh header (tiêu đề <em>DT11 MLOps — Dự báo Học lực Đa Giai đoạn</em>, badge
+                <code>Quality Gate</code>, <code>API: Online</code>, <code>Stage 1/2/3: Ready</code>, phụ đề công nghệ).
+              </td>
+            </tr>
+            <tr>
+              <td><span class="tag del">Xóa</span></td>
+              <td>Thanh Tabs &amp; Semester Selector</td>
+              <td>Xóa toàn bộ hàng nút <code>Bảng điểm &amp; Nhập điểm</code>, <code>Thử nghiệm Auto-Routing (/predict)</code>,
+                dropdown <code>Kỳ học đánh giá</code> và nút <code>+ Thêm học sinh</code>.</td>
+            </tr>
+            <tr>
+              <td><span class="tag del">Xóa</span></td>
+              <td>Mô tả phụ &amp; Cột <code>STAGE</code></td>
+              <td>Xóa dòng mô tả phụ dưới tiêu đề <em>Bảng điểm &amp; Cảnh báo Học lực</em>; xóa cột <code>STAGE</code>
+                khỏi bảng điểm.</td>
+            </tr>
+            <tr>
+              <td><span class="tag del">Xóa</span></td>
+              <td>Nút lưu đơn lẻ ở cột phải</td>
+              <td>Xóa nút <code>Lưu điểm &amp; Tự động dự báo</code> trong card góc trên bên phải.</td>
+            </tr>
+            <tr>
+              <td><span class="tag del">Xóa</span></td>
+              <td>Timeline lịch sử ở card dưới phải</td>
+              <td>Xóa dòng mô tả <code>Tiến trình chuyển stage: Stage 1 → Stage 2 → Stage 3 → G3 thật</code> và toàn bộ
+                các thẻ lịch sử xếp dọc bên dưới 4 thanh xác suất.</td>
+            </tr>
+            <tr>
+              <td><span class="tag edit">Sửa</span></td>
+              <td>4 thẻ KPI phía trên</td>
+              <td>
+                Tính tự động theo <strong>Lớp &amp; Học kỳ đang chọn</strong> (từ thanh lọc trên cùng):
+                <br />• Thẻ 1: <strong>Tổng học sinh</strong> (tổng sĩ số lớp)
+                <br />• Thẻ 2: <strong>Học sinh Yếu</strong> (thay cho <em>Cảnh báo sớm (Yếu)</em> — đếm HS có nhãn dự
+                báo/G3 tại học kỳ đang chọn là <code>Yeu</code>)
+                <br />• Thẻ 3: <strong>Học sinh Giỏi</strong> (thay cho <em>Đã có điểm G1 / G2</em> — đếm HS có nhãn dự
+                báo/G3 tại học kỳ đang chọn là <code>Gioi</code>)
+                <br />• Thẻ 4: <strong>Đã chốt điểm</strong> (thay cho <em>Đã chốt điểm thật G3</em> — đếm HS trong lớp
+                đã hoàn tất điểm của học kỳ đang chọn <code>G1</code>/<code>G2</code>/<code>G3</code>).
+              </td>
+            </tr>
+            <tr>
+              <td><span class="tag add">Thêm</span></td>
+              <td>Thanh lọc trên cùng (<code>Lớp</code> &amp; <code>Học kỳ</code>)</td>
+              <td>Chuyển dropdown <strong><code>Lớp</code></strong> từ tiêu đề bảng lên thanh trên cùng, đặt cạnh
+                dropdown <strong><code>Học kỳ</code></strong> (<code>G1</code>, <code>G2</code>, <code>G3</code>). Bảng
+                điểm chỉ giữ lại ô tìm kiếm <code>Tìm mã / tên...</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><span class="tag edit">Sửa</span></td>
+              <td>Card thông tin học sinh (góc trên phải)</td>
+              <td>Chuyển phần điểm <code>G1</code>, <code>G2</code>, <code>G3</code> và hồ sơ học sinh sang dạng
+                <strong>chỉ xem (read-only)</strong> phản ánh dòng đang chọn; giữ ô nhập <code>Giáo viên cập nhật</code>
+                (<code>updated_by</code>) để dùng chung cho thao tác <code>Lưu thay đổi</code>.</td>
+            </tr>
+            <tr>
+              <td><span class="tag add">Thêm</span></td>
+              <td>Nhập điểm trực tiếp trong bảng</td>
+              <td>Cho phép giáo viên nhập điểm (<code>0.0 – 20.0</code>, bước <code>0.1</code>) trực tiếp tại các ô của cột
+                kỳ đang mở (<code>G1</code> hoặc <code>G2</code> hoặc <code>G3</code>) ngay trong bảng điểm.</td>
+            </tr>
+            <tr>
+              <td><span class="tag add">Thêm</span></td>
+              <td>Thanh cuộn dọc &amp; Nút <code>Lưu thay đổi</code></td>
+              <td>Cố định chiều cao vùng bảng điểm kèm thanh cuộn dọc (<code>overflow-y-auto</code>) và tiêu đề bảng cố
+                định (<code>sticky top-0</code>); đặt thanh chân bảng chứa nút <strong><code>Lưu thay đổi</code></strong>
+                ở góc dưới bên phải của card bảng điểm.</td>
+            </tr>
+            <tr>
+              <td><span class="tag add">Thêm</span></td>
+              <td>3 Tab <code>Stage 1</code> | <code>Stage 2</code> | <code>Stage 3</code></td>
+              <td>Đặt ngay phía trên 4 thanh xác suất (<code>Giỏi</code>, <code>Khá</code>, <code>Trung bình</code>,
+                <code>Yếu</code>) trong card <em>Lịch sử biến động dự báo</em>. Tự động active Stage mới nhất học sinh đã
+                có; Stage chưa tới kỳ bị khóa mờ (<code>disabled</code>) kèm tooltip giải thích.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 3. BỐ CỤC GIAO DIỆN MỚI -->
+      <section id="bo-cuc-moi" class="card">
+        <h2>3. Bố cục Giao diện Mới (Wireframe Tham chiếu)</h2>
+        <p>
+          Khung trang giữ bố cục 2 tầng tinh gọn: hàng KPI theo lớp ở trên và lưới 2 cột (<code>8/12</code> cho bảng điểm
+          cuộn dọc + <code>4/12</code> cho 2 card chi tiết bên phải).
+        </p>
+
+        <div class="wireframe">
+          <div class="wf-box" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div><strong>Bộ lọc trên cùng:</strong> <code>[Lớp: 12A1 ▾]</code> &nbsp; <code>[Học kỳ: G1 / G2 / G3 ▾]</code></div>
+            <span style="font-size:0.76rem;color:#1d4ed8;font-weight:600;">Lớp 12A1 · Học kỳ G1</span>
+          </div>
+          <div class="wf-kpis">
+            <div class="wf-box"><strong>Tổng học sinh</strong><br /><span style="color:#475569">Sĩ số lớp đang chọn</span></div>
+            <div class="wf-box"><strong style="color:#be123c">Học sinh Yếu</strong><br /><span style="color:#475569">Theo lớp &amp; kỳ</span></div>
+            <div class="wf-box"><strong style="color:#0284c7">Học sinh Giỏi</strong><br /><span style="color:#475569">Theo lớp &amp; kỳ</span></div>
+            <div class="wf-box"><strong style="color:#059669">Đã chốt điểm</strong><br /><span style="color:#475569">Số HS đã có điểm kỳ chọn</span></div>
+          </div>
+
+          <div class="wf-grid">
+            <div class="wf-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+                <strong>Bảng điểm &amp; Cảnh báo Học lực</strong>
+                <div>
+                  <code>[Tìm mã / tên...]</code>
+                </div>
+              </div>
+              <div style="border:1px solid #cbd5e1;border-radius:6px;padding:8px;background:#f8fafc;min-height:170px;">
+                <div style="font-size:0.76rem;color:#475569;border-bottom:1px solid #cbd5e1;padding-bottom:4px;margin-bottom:6px;">
+                  <strong>MÃ HS | HỌ TÊN | LỚP | G1 (input) | G2 | G3 | DỰ BÁO | TIN CẬY | CẢNH BÁO</strong>
+                  <span style="float:right;">⇅ Cuộn dọc</span>
+                </div>
+                <div style="font-size:0.78rem;color:#334155;">
+                  HS001 · Nguyễn Minh Anh · 12A1 · <code>[ input ]</code> · -- · -- · Giỏi · 32.1% · An toàn<br />
+                  HS002 · Trần Quốc Bảo · 12A1 · <code>[ input ]</code> · -- · -- · Trung bình · 28.7% · Theo dõi<br />
+                  ... (hiện đủ học sinh của lớp đang chọn trong khung cuộn dọc)
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+                <span style="font-size:0.76rem;color:#64748b;">Trạng thái kỳ: Đang mở nhập điểm Kỳ 1 (G1) — Cần đủ 4/4 HS</span>
+                <span style="background:#059669;color:#fff;padding:4px 10px;border-radius:6px;font-weight:700;font-size:0.78rem;">Lưu thay đổi</span>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div class="wf-box">
+                <strong>Thông tin học sinh (Chỉ xem)</strong>
+                <div style="font-size:0.78rem;color:#475569;margin-top:4px;">
+                  HS001 · Lớp 12A1 · G1: -- | G2: -- | G3: --<br />
+                  Ô nhập dùng chung: <code>Giáo viên cập nhật: [gv_chunhiem]</code>
+                </div>
+              </div>
+              <div class="wf-box">
+                <strong>Lịch sử biến động dự báo</strong>
+                <div style="margin:6px 0;display:flex;gap:6px;">
+                  <span class="tag s1">Stage 1 (Active)</span>
+                  <span class="tag" style="background:#cbd5e1;color:#64748b;">Stage 2 🔒</span>
+                  <span class="tag" style="background:#cbd5e1;color:#64748b;">Stage 3 🔒</span>
+                </div>
+                <div style="font-size:0.78rem;color:#475569;">
+                  4 thanh xác suất: Giỏi · Khá · Trung bình · Yếu (theo tab Stage đang chọn)
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. LUỒNG NGHIỆP VỤ -->
+      <section id="luong-nghiep-vu" class="card">
+        <h2>4. Luồng Nghiệp vụ Nhập điểm Theo lớp &amp; Quy tắc Chuyển kỳ</h2>
+        <p>
+          Trạng thái kỳ học được xác định theo <strong>toàn bộ học sinh của lớp đang chọn</strong>. Giáo viên không thể
+          nhảy cóc sang kỳ tiếp theo hoặc lưu dở dang khi vẫn còn học sinh bị bỏ trống điểm của kỳ hiện tại.
+        </p>
+
+        <div class="svg-wrap">
+          <svg viewBox="0 0 960 220" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img"
+            aria-label="Máy trạng thái chuyển kỳ theo lớp">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+              </marker>
+            </defs>
+
+            <rect x="15" y="45" width="195" height="115" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />
+            <text x="112" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5b21b6">Kỳ 1 (Mở cột G1)</text>
+            <text x="112" y="92" text-anchor="middle" font-size="11" fill="#4c1d95">• Khóa G2, G3</text>
+            <text x="112" y="109" text-anchor="middle" font-size="11" fill="#4c1d95">• Dự báo hiện tại: Stage 1</text>
+            <text x="112" y="126" text-anchor="middle" font-size="11" fill="#4c1d95">• Tab mở: [Stage 1]</text>
+            <text x="112" y="145" text-anchor="middle" font-size="10.5" fill="#6d28d9">Đủ 100% G1 + Lưu thay đổi</text>
+
+            <rect x="255" y="45" width="205" height="115" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+            <text x="357" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="#075985">Kỳ 2 (Mở cột G2)</text>
+            <text x="357" y="92" text-anchor="middle" font-size="11" fill="#0c4a6e">• Khóa G1 (đã chốt), khóa G3</text>
+            <text x="357" y="109" text-anchor="middle" font-size="11" fill="#0c4a6e">• Tự chạy Stage 2 cho cả lớp</text>
+            <text x="357" y="126" text-anchor="middle" font-size="11" fill="#0c4a6e">• Tab mở: [Stage 1, Stage 2]</text>
+            <text x="357" y="145" text-anchor="middle" font-size="10.5" fill="#0369a1">Đủ 100% G2 + Lưu thay đổi</text>
+
+            <rect x="505" y="45" width="210" height="115" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+            <text x="610" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">Cuối năm (Mở cột G3)</text>
+            <text x="610" y="92" text-anchor="middle" font-size="11" fill="#064e3b">• Khóa G1 &amp; G2 (đã chốt)</text>
+            <text x="610" y="109" text-anchor="middle" font-size="11" fill="#064e3b">• Tự chạy Stage 3 cho cả lớp</text>
+            <text x="610" y="126" text-anchor="middle" font-size="11" fill="#064e3b">• Tab mở: [S1, S2, S3]</text>
+            <text x="610" y="145" text-anchor="middle" font-size="10.5" fill="#047857">Đủ 100% G3 + Lưu thay đổi</text>
+
+            <rect x="760" y="45" width="185" height="115" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="2" />
+            <text x="852" y="72" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">Hoàn tất Năm học</text>
+            <text x="852" y="94" text-anchor="middle" font-size="11" fill="#334155">• Khóa cả G1, G2, G3</text>
+            <text x="852" y="112" text-anchor="middle" font-size="11" fill="#334155">• Ẩn/khóa nút Lưu thay đổi</text>
+            <text x="852" y="130" text-anchor="middle" font-size="11" fill="#334155">• Hiển thị nhãn G3 thực tế</text>
+            <text x="852" y="148" text-anchor="middle" font-size="10.5" fill="#059669">Đã chốt điểm: 100%</text>
+
+            <line x1="210" y1="102" x2="253" y2="102" stroke="#475569" stroke-width="2" marker-end="url(#arr)" />
+            <line x1="460" y1="102" x2="503" y2="102" stroke="#475569" stroke-width="2" marker-end="url(#arr)" />
+            <line x1="715" y1="102" x2="758" y2="102" stroke="#475569" stroke-width="2" marker-end="url(#arr)" />
+          </svg>
+        </div>
+
+        <h3>Quy tắc kiểm tra hợp lệ (Validation Rules)</h3>
+        <div class="callout danger">
+          <strong>Điều kiện bắt buộc khi bấm <code>Lưu thay đổi</code>:</strong>
+          <ul style="margin: 6px 0 0; padding-left: 20px;">
+            <li>Mỗi điểm nhập vào phải là số thực hợp lệ trong thang <code>0.0 – 20.0</code>.</li>
+            <li><strong>100% học sinh</strong> thuộc <code>class_name</code> đang chọn phải có điểm của kỳ đang mở (không
+              được bỏ trống bất kỳ em nào).</li>
+            <li>Nếu thiếu hoặc sai ở bất kỳ học sinh nào, UI tô viền đỏ các ô lỗi, hiển thị thông báo kèm danh sách mã
+              HS thiếu/sai và <strong>không gửi request</strong> (hoặc Backend trả lỗi <code>422</code> và rollback toàn
+              bộ transaction).</li>
+            <li>Các cột kỳ đã lưu ở lần trước bị khóa <strong>chỉ đọc (read-only)</strong> trên bảng để đảm bảo tính
+              nhất quán dữ liệu giữa các Stage.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 5. BACKEND & SEED DATA -->
+      <section id="backend-api" class="card">
+        <h2>5. Hợp đồng Backend API &amp; Dữ liệu mẫu (Seed Data)</h2>
+        <p><strong>Phạm vi tệp cần cập nhật khi triển khai:</strong> <code>app/schemas/prediction.py</code>,
+          <code>app/db/database.py</code>, <code>app/routes/prediction.py</code>, <code>app/static/index.html</code>,
+          <code>app/tests/test_app.py</code>.</p>
+
+        <h3>5.1 Endpoint Batch mới: <code>PUT /students/grades/bulk</code></h3>
+        <p>
+          Thay vì gửi nhiều request rời rạc dễ gây lệch trạng thái nửa chừng trong cùng một lớp, nút
+          <code>Lưu thay đổi</code> gọi 1 API batch nguyên tử (atomic) trong 1 SQLite transaction:
+        </p>
+        <pre>// Request Payload: PUT /students/grades/bulk
+{
+  "class_name": "12A1",
+  "semester": "g1",          // "g1" | "g2" | "g3"
+  "updated_by": "gv_chunhiem",
+  "grades": [
+    { "student_id": 1, "score": 14.5 },
+    { "student_id": 2, "score": 11.0 },
+    { "student_id": 3, "score": 8.5 },
+    { "student_id": 4, "score": 16.0 }
+  ]
+}</pre>
+        <table>
+          <thead>
+            <tr>
+              <th>Bước xử lý trên Backend</th>
+              <th>Quy tắc &amp; Phản hồi</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1. Kiểm tra danh sách học sinh của lớp</td>
+              <td>Truy vấn toàn bộ <code>id</code> thuộc <code>class_name</code>. Nếu tập <code>student_id</code> trong
+                payload không khớp <strong>đầy đủ 100%</strong> học sinh của lớp → trả HTTP <code>422</code>.</td>
+            </tr>
+            <tr>
+              <td>2. Kiểm tra thứ tự kỳ học</td>
+              <td>
+                • <code>semester = "g1"</code>: yêu cầu cả lớp chưa chốt <code>g1</code>.<br />
+                • <code>semester = "g2"</code>: yêu cầu cả lớp đã có <code>g1 IS NOT NULL</code> và chưa chốt <code>g2</code>.<br />
+                • <code>semester = "g3"</code>: yêu cầu cả lớp đã có <code>g1, g2 IS NOT NULL</code>.<br />
+                Vi phạm → trả HTTP <code>422</code> và giữ nguyên DB.
+              </td>
+            </tr>
+            <tr>
+              <td>3. Cập nhật nguyên tử &amp; Auto-Routing</td>
+              <td>Trong 1 transaction SQLite: cập nhật điểm + <code>current_stage</code> cho cả lớp; chạy
+                <code>model_service.predict_profile()</code> (<code>stage2</code> khi lưu <code>g1</code>,
+                <code>stage3</code> khi lưu <code>g2</code>/<code>g3</code>), ghi <code>prediction_history</code> và
+                cập nhật Prometheus metrics theo <code>stage</code>.</td>
+            </tr>
+            <tr>
+              <td>4. Trả về danh sách mới của lớp</td>
+              <td>Trả danh sách <code>StudentGradebookRow</code> đã cập nhật (HTTP <code>200</code>) để UI vẽ lại bảng
+                và KPI ngay lập tức.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>5.2 Giữ tương thích endpoint cũ &amp; Lịch sử theo Stage</h3>
+        <ul>
+          <li>Giữ nguyên <code>GET /students</code>, <code>GET /students/{id}/gradebook</code> (trả mảng
+            <code>history</code> gồm các bản ghi <code>stage1</code>, <code>stage2</code>, <code>stage3</code> để UI đổ
+            dữ liệu cho 3 tab xác suất), <code>PUT /students/{id}/grades</code>, <code>POST /predict</code>,
+            <code>GET /health</code>, <code>GET /model-info</code>, <code>GET /metrics</code>.</li>
+        </ul>
+
+        <h3>5.3 Đồng bộ Dữ liệu mẫu Khởi tạo (Seed Data theo Lớp)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Lớp</th>
+              <th>Sĩ số mẫu</th>
+              <th>Trạng thái khởi tạo</th>
+              <th>Cột mở nhập &amp; Tab Stage khả dụng</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>12A1</code></td>
+              <td>4 HS (<code>HS001–HS004</code>)</td>
+              <td>Chưa có điểm (<code>G1=None, G2=None, G3=None</code>)</td>
+              <td>Mở nhập <strong>G1</strong> · Khóa G2, G3 · Tab mở: <span class="tag s1">Stage 1</span></td>
+            </tr>
+            <tr>
+              <td><code>12A2</code></td>
+              <td>4 HS (<code>HS005–HS008</code>)</td>
+              <td>Đã chốt đủ 100% <code>G1</code> cho cả lớp</td>
+              <td>Khóa G1 · Mở nhập <strong>G2</strong> · Khóa G3 · Tab mở: <span class="tag s1">Stage 1</span> <span
+                  class="tag s2">Stage 2</span></td>
+            </tr>
+            <tr>
+              <td><code>12A3</code></td>
+              <td>4 HS (<code>HS009–HS012</code>)</td>
+              <td>Đã chốt đủ 100% <code>G1</code> &amp; <code>G2</code> cho cả lớp</td>
+              <td>Khóa G1, G2 · Mở nhập <strong>G3</strong> · Tab mở: <span class="tag s1">Stage 1</span> <span
+                  class="tag s2">Stage 2</span> <span class="tag s3">Stage 3</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 6. NGHIỆM THU -->
+      <section id="nghiem-thu" class="card">
+        <h2>6. Tiêu chí Nghiệm thu &amp; Kiểm thử Tự động (<code>pytest</code>)</h2>
+        <ul class="checklist">
+          <li><strong>Giao diện UI sạch đúng bản vẽ:</strong> Không còn header card, thanh tab/semester selector, nút
+            <code>+ Thêm học sinh</code>, cột <code>STAGE</code>, nút lưu đơn lẻ và danh sách timeline lịch sử ở cột
+            phải.</li>
+          <li><strong>4 thẻ KPI &amp; Dropdown Lớp:</strong> Hiển thị đúng tên <code>Tổng học sinh</code>,
+            <code>Học sinh Yếu</code>, <code>Học sinh Giỏi</code>, <code>Đã chốt điểm</code> và tính số liệu khớp với
+            lớp đang chọn.</li>
+          <li><strong>Inline Editing &amp; Sticky Scroll Table:</strong> Bảng điểm có thanh cuộn dọc, giữ header khi cuộn
+            và nút <code>Lưu thay đổi</code> cố định ở chân bảng.</li>
+          <li><strong>3 Tab Stage trên card xác suất:</strong> Bấm chuyển giữa <code>Stage 1</code>,
+            <code>Stage 2</code>, <code>Stage 3</code> cập nhật đúng 4 thanh xác suất tương ứng; tab chưa có dữ liệu bị
+            khóa mờ kèm tooltip.</li>
+          <li><strong>Batch API &amp; Transaction Integrity (<code>test_app.py</code>):</strong>
+            <ul>
+              <li>Test <code>PUT /students/grades/bulk</code> với lớp <code>12A1</code> (nhập thiếu 1 HS → trả
+                <code>422</code>, DB không thay đổi).</li>
+              <li>Test luồng hoàn chỉnh 1 lớp qua 3 lần <code>Lưu thay đổi</code>: <code>G1</code> → mở <code>G2</code>
+                + sinh <code>stage2</code> → <code>G2</code> → mở <code>G3</code> + sinh <code>stage3</code> →
+                <code>G3</code> → khóa cả 3 cột và tăng KPI <code>Đã chốt điểm</code>.</li>
+              <li>Test toàn bộ <code>pytest -v app/tests</code> pass 100% và build Docker thành công.</li>
+            </ul>
+          </li>
+        </ul>
+
+        <div class="callout accent">
+          <strong>Ghi chú bước tiếp theo:</strong> Tài liệu này chỉ đặc tả yêu cầu nâng cấp UI và API batch. Sau khi bạn
+          xác nhận nội dung đặc tả, hệ thống sẽ tiến hành cập nhật code tại <code>app/</code> và build lại Docker image.
+        </div>
+      </section>
+
+      <footer>
+        Tài liệu đặc tả tái thiết kế UI — Dự án DT11 (COMP1704) · Lưu tại
+        <code>docs/specs/ui-gradebook-redesign-spec.html</code>
+      </footer>
+    </main>
+  </div>
+</body>
+
+</html>

@@ -8,6 +8,9 @@ services:
       - "8000:8000"
     environment:
       - APP_ENV=dev
-      - MODEL_VERSION=v1
-      - MODEL_PATH=app/models/model_v1.joblib
+      - MODEL_VERSION=v2-multistage
+      - MODEL_DIR=app/models
+      - DATABASE_URL=sqlite:///data/app.db
+    volumes:
+      - ./data:/srv/data
     restart: unless-stopped

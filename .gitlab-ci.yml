@@ -13,6 +13,7 @@ unit_and_model_test:
   image: python:3.11-slim
   script:
     - pip install --no-cache-dir -r app/requirements.txt
+    - python scripts/train_stages.py
     - pytest -v app/tests
 
 container_security_scan:

@@ -13,13 +13,20 @@ spec:
             severity: critical
           annotations:
             summary: "Dịch vụ dự báo DT11 MLOps ngừng hoạt động"
+        - alert: MLOpsModelStageNotLoaded
+          expr: mlops_model_loaded == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Model stage {{ $labels.stage }} chưa được nạp thành công"
         - alert: MLOpsHighPredictionErrorRate
           expr: |
-            sum(rate(mlops_predictions_total{status="error"}[5m]))
+            sum by (stage) (rate(mlops_predictions_total{status="error"}[5m]))
             /
-            sum(rate(mlops_predictions_total[5m])) > 0.05
+            sum by (stage) (rate(mlops_predictions_total[5m])) > 0.05
           for: 2m
           labels:
             severity: warning
           annotations:
-            summary: "Tỉ lệ lỗi dự báo vượt ngưỡng 5%"
+            summary: "Tỉ lệ lỗi dự báo ở {{ $labels.stage }} vượt ngưỡng 5%"

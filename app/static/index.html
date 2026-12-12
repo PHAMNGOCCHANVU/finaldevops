@@ -1,116 +1,601 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DT11 MLOps — Dự báo Kết quả Học tập</title>
+  <title>DT11 MLOps — Bảng điểm &amp; Cảnh báo Học lực</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
+
 <body class="bg-slate-100 min-h-screen text-slate-800">
-  <div class="max-w-3xl mx-auto py-10 px-4">
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div>
-        <h1 class="text-xl font-bold text-slate-900">DT11 MLOps — Dự báo Kết quả Học tập</h1>
-        <p class="text-sm text-slate-500 mt-1">FastAPI · Docker Multi-stage · Kubernetes k3s · Prometheus</p>
+  <div class="max-w-7xl mx-auto py-6 px-4 space-y-6">
+    <!-- TOP BAR: CLASS & SEMESTER SELECTOR -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-4">
+        <div class="flex items-center gap-2">
+          <label for="class-select" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Lớp</label>
+          <select id="class-select" onchange="onClassChange()"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800">
+          </select>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="semester-select" class="text-xs font-semibold uppercase tracking-wide text-slate-600">Học kỳ</label>
+          <select id="semester-select" onchange="onSemesterChange()"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800">
+            <option value="g1">G1 (Kỳ 1)</option>
+            <option value="g2">G2 (Kỳ 2)</option>
+            <option value="g3">G3 (Cuối năm)</option>
+          </select>
+        </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
-        <span id="health-badge" class="px-3 py-1.5 rounded-full bg-slate-200 text-slate-700">API: Đang kiểm tra...</span>
-        <span id="model-badge" class="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">Model: --</span>
+      <span id="kpi-context-badge" class="text-xs font-medium px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+        Đang xem: --
+      </span>
+    </div>
+
+    <!-- 4 KPI CARDS (TIED TO SELECTED CLASS & SEMESTER) -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 font-medium">Tổng học sinh</p>
+        <p id="stat-total" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 font-medium">Học sinh Yếu</p>
+        <p id="stat-weak" class="text-2xl font-bold text-rose-600 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 font-medium">Học sinh Giỏi</p>
+        <p id="stat-excellent" class="text-2xl font-bold text-sky-600 mt-1">0</p>
+      </div>
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 font-medium">Đã chốt điểm</p>
+        <p id="stat-finalized" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
       </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
-      <div class="md:col-span-3 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="font-semibold text-slate-800">Thông số đầu vào</h2>
-          <div class="flex gap-1.5 text-xs">
-            <button type="button" onclick="fillPreset(0.95, 9.0, 8.8)" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100">Mẫu Giỏi</button>
-            <button type="button" onclick="fillPreset(0.85, 7.5, 6.8)" class="px-2 py-1 rounded bg-blue-50 text-blue-700 hover:bg-blue-100">Mẫu Khá</button>
-            <button type="button" onclick="fillPreset(0.55, 4.5, 4.0)" class="px-2 py-1 rounded bg-amber-50 text-amber-700 hover:bg-amber-100">Mẫu Yếu</button>
+    <!-- MAIN 2-COLUMN WORKSPACE -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- LEFT: INLINE GRADEBOOK TABLE + SCROLLBAR + SAVE BUTTON -->
+      <div class="lg:col-span-8 bg-white rounded-xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <h1 class="font-semibold text-base text-slate-900">Bảng điểm &amp; Cảnh báo Học lực</h1>
+          <div class="flex items-center gap-2">
+            <input id="search-input" type="text" oninput="renderTable()" placeholder="Tìm mã / tên..."
+              class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-48" />
           </div>
         </div>
-        <form id="predict-form" class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Tỷ lệ chuyên cần (<code>attendance_rate</code>: 0.0 – 1.0)</label>
-            <input type="number" id="attendance_rate" step="0.01" min="0" max="1" value="0.85" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+
+        <!-- SCROLLABLE TABLE WITH STICKY HEADER -->
+        <div class="overflow-y-auto max-h-[460px] overflow-x-auto">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200 sticky top-0 z-10">
+              <tr>
+                <th class="px-3 py-3 bg-slate-50">Mã HS</th>
+                <th class="px-3 py-3 bg-slate-50">Họ tên</th>
+                <th class="px-3 py-3 bg-slate-50">Lớp</th>
+                <th id="th-g1" class="px-3 py-3 bg-slate-50 text-center w-20">G1</th>
+                <th id="th-g2" class="px-3 py-3 bg-slate-50 text-center w-20">G2</th>
+                <th id="th-g3" class="px-3 py-3 bg-slate-50 text-center w-20">G3</th>
+                <th class="px-3 py-3 bg-slate-50">Dự báo</th>
+                <th class="px-3 py-3 bg-slate-50 text-right">Tin cậy</th>
+                <th class="px-3 py-3 bg-slate-50">Cảnh báo</th>
+              </tr>
+            </thead>
+            <tbody id="gradebook-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <!-- TABLE FOOTER: PROGRESS, VALIDATION FEEDBACK & SAVE BUTTON -->
+        <div class="p-4 border-t border-slate-200 bg-slate-50/70 space-y-2.5">
+          <div id="bulk-error" class="hidden rounded-lg bg-rose-50 border border-rose-200 p-2.5 text-xs text-rose-700"></div>
+          <div id="bulk-success" class="hidden rounded-lg bg-emerald-50 border border-emerald-200 p-2.5 text-xs text-emerald-700"></div>
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <span id="semester-progress" class="text-xs text-slate-600 font-medium">Đang tải dữ liệu lớp...</span>
+            <button id="save-bulk-btn" type="button" onclick="saveClassGrades()"
+              class="px-5 py-2 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white shadow-sm transition">
+              Lưu thay đổi
+            </button>
           </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Điểm bài tập (<code>assignment_score</code>: 0.0 – 10.0)</label>
-            <input type="number" id="assignment_score" step="0.1" min="0" max="10" value="7.5" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-slate-700 mb-1">Điểm giữa kỳ (<code>midterm_score</code>: 0.0 – 10.0)</label>
-            <input type="number" id="midterm_score" step="0.1" min="0" max="10" value="6.8" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <button type="submit" id="submit-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-4 rounded-lg text-sm">Dự báo kết quả</button>
-        </form>
+        </div>
       </div>
 
-      <div class="md:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col justify-between">
-        <div>
-          <h2 class="font-semibold text-slate-800 mb-4">Kết quả dự báo</h2>
-          <div class="rounded-lg bg-slate-50 border border-slate-200 p-5 text-center">
-            <p class="text-xs uppercase tracking-wider text-slate-500">Điểm dự kiến</p>
-            <p id="prediction-value" class="text-4xl font-bold text-indigo-600 my-2">--</p>
-            <p id="prediction-label" class="text-sm font-medium text-slate-600">Chưa có dữ liệu</p>
-            <p id="prediction-version" class="text-xs text-slate-400 mt-3">Model: -- | Env: --</p>
+      <!-- RIGHT: READ-ONLY STUDENT INFO & STAGE PROBABILITY TABS -->
+      <div class="lg:col-span-4 space-y-6">
+        <!-- TOP-RIGHT CARD: READ-ONLY STUDENT DETAIL + SHARED TEACHER INPUT -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="font-semibold text-slate-900">Thông tin học sinh</h2>
+            <span id="selected-code-badge" class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono">Chưa chọn</span>
           </div>
-          <div id="error-box" class="hidden mt-4 rounded-lg bg-red-50 border border-red-200 p-3 text-xs text-red-700"></div>
+          <p id="selected-student-info" class="text-xs text-slate-500 mb-4">
+            Chọn một học sinh trong bảng bên trái để xem chi tiết.
+          </p>
+
+          <div class="grid grid-cols-3 gap-2.5 mb-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">G1 (0–20)</label>
+              <input id="ro-g1" type="text" readonly value="--"
+                class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm text-center font-mono text-slate-700" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">G2 (0–20)</label>
+              <input id="ro-g2" type="text" readonly value="--"
+                class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm text-center font-mono text-slate-700" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">G3 (0–20)</label>
+              <input id="ro-g3" type="text" readonly value="--"
+                class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-sm text-center font-mono text-slate-700" />
+            </div>
+          </div>
+
+          <div>
+            <label for="input-updated-by" class="block text-xs font-medium text-slate-700 mb-1">Giáo viên cập nhật</label>
+            <input id="input-updated-by" type="text" value="gv_chunhiem" required
+              class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+          </div>
         </div>
-        <div class="mt-6 pt-4 border-t border-slate-100 text-xs text-slate-500 space-y-1">
-          <p class="font-medium text-slate-700">Metadata Mô hình:</p>
-          <p id="model-detail">Đang tải từ /model-info...</p>
+
+        <!-- BOTTOM-RIGHT CARD: STAGE TABS + 4 PROBABILITY BARS -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+          <h2 class="font-semibold text-slate-900 mb-3">Lịch sử biến động dự báo</h2>
+
+          <div class="grid grid-cols-3 gap-2 mb-4" role="tablist" aria-label="Chọn giai đoạn dự báo">
+            <button id="stage-tab-stage1" type="button" onclick="selectStageTab('stage1')"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">
+              Stage 1
+            </button>
+            <button id="stage-tab-stage2" type="button" onclick="selectStageTab('stage2')"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">
+              Stage 2
+            </button>
+            <button id="stage-tab-stage3" type="button" onclick="selectStageTab('stage3')"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">
+              Stage 3
+            </button>
+          </div>
+
+          <div id="prob-bars" class="space-y-2.5">
+            <p class="text-xs text-slate-400 italic">Chưa chọn học sinh.</p>
+          </div>
         </div>
       </div>
     </div>
   </div>
+
   <script>
-    async function init() {
-      try {
-        const h = await fetch('/health').then(r => r.json());
-        const hb = document.getElementById('health-badge');
-        hb.textContent = `API: Online (${h.environment})`;
-        hb.className = 'px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800';
-      } catch {
-        document.getElementById('health-badge').textContent = 'API: Offline';
+    const LABEL_VN = {
+      Gioi: 'Giỏi',
+      Kha: 'Khá',
+      Trung_binh: 'Trung bình',
+      Yeu: 'Yếu'
+    };
+
+    const STAGE_TAB_STYLES = {
+      stage1: {
+        active: 'bg-violet-600 text-white border-violet-600 shadow-sm',
+        idle: 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100',
+        disabled: 'bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'
+      },
+      stage2: {
+        active: 'bg-sky-600 text-white border-sky-600 shadow-sm',
+        idle: 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100',
+        disabled: 'bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'
+      },
+      stage3: {
+        active: 'bg-emerald-600 text-white border-emerald-600 shadow-sm',
+        idle: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100',
+        disabled: 'bg-slate-100 text-slate-400 border-slate-200 opacity-60 cursor-not-allowed'
       }
-      try {
-        const info = await fetch('/model-info').then(r => r.json());
-        document.getElementById('model-badge').textContent = `Model: ${info.model_version}`;
-        document.getElementById('model-detail').textContent = `${info.model_name} (${info.model_version}) · ${info.features.join(', ')}`;
-      } catch {}
+    };
+
+    let allStudents = [];
+    let currentClass = '';
+    let selectedSemester = 'g1';
+    let selectedStudentId = null;
+    let selectedDetail = null;
+    let activeStageTab = 'stage1';
+    let gradeDrafts = {}; // { [student_id]: rawInputString }
+    let invalidStudentIds = new Set();
+
+    function getClassStudents() {
+      return allStudents.filter(s => s.class_name === currentClass);
     }
-    function fillPreset(a, b, c) {
-      document.getElementById('attendance_rate').value = a;
-      document.getElementById('assignment_score').value = b;
-      document.getElementById('midterm_score').value = c;
+
+    function getActiveSemester(classRows) {
+      if (!classRows.length) return null;
+      if (classRows.some(s => s.g1 === null || s.g1 === undefined)) return 'g1';
+      if (classRows.some(s => s.g2 === null || s.g2 === undefined)) return 'g2';
+      if (classRows.some(s => s.g3 === null || s.g3 === undefined)) return 'g3';
+      return null;
     }
-    document.getElementById('predict-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const errBox = document.getElementById('error-box');
-      errBox.classList.add('hidden');
-      const payload = {
-        attendance_rate: parseFloat(document.getElementById('attendance_rate').value),
-        assignment_score: parseFloat(document.getElementById('assignment_score').value),
-        midterm_score: parseFloat(document.getElementById('midterm_score').value),
+
+    function getSemesterLabel(student, sem) {
+      const sp = student.stage_predictions || {};
+      if (sem === 'g1') {
+        if (student.g1 !== null && student.g1 !== undefined) {
+          return sp.stage2 || student.predicted_label || null;
+        }
+        return sp.stage1 || student.predicted_label || null;
+      }
+      if (sem === 'g2') {
+        if (student.g2 !== null && student.g2 !== undefined) {
+          return sp.stage3 || student.predicted_label || null;
+        }
+        if (student.g1 !== null && student.g1 !== undefined) {
+          return sp.stage2 || null;
+        }
+        return null;
+      }
+      if (student.g3 !== null && student.g3 !== undefined) {
+        return student.actual_performance || sp.stage3 || null;
+      }
+      if (student.g2 !== null && student.g2 !== undefined) {
+        return sp.stage3 || null;
+      }
+      return null;
+    }
+
+    function formatLabelBadge(label) {
+      const vn = LABEL_VN[label] || label || '--';
+      if (label === 'Gioi') return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">${vn}</span>`;
+      if (label === 'Kha') return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">${vn}</span>`;
+      if (label === 'Trung_binh') return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">${vn}</span>`;
+      if (label === 'Yeu') return `<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800">${vn}</span>`;
+      return `<span class="text-slate-400">--</span>`;
+    }
+
+    function formatAlertStatus(row) {
+      if (row.g3 !== null && row.g3 !== undefined) {
+        const actual = LABEL_VN[row.actual_performance] || row.actual_performance;
+        return `<span class="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-700">Đã chốt (${actual})</span>`;
+      }
+      if (row.predicted_label === 'Yeu') {
+        return `<span class="px-2 py-0.5 rounded text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">Cảnh báo cao</span>`;
+      }
+      if (row.predicted_label === 'Trung_binh') {
+        return `<span class="px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">Theo dõi</span>`;
+      }
+      return `<span class="px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">An toàn</span>`;
+    }
+
+    function updateKPIs(classRows) {
+      const semLabel = selectedSemester.toUpperCase();
+      document.getElementById('kpi-context-badge').textContent = `Lớp ${currentClass} · Học kỳ ${semLabel}`;
+      document.getElementById('stat-total').textContent = classRows.length;
+      document.getElementById('stat-weak').textContent = classRows.filter(s => getSemesterLabel(s, selectedSemester) === 'Yeu').length;
+      document.getElementById('stat-excellent').textContent = classRows.filter(s => getSemesterLabel(s, selectedSemester) === 'Gioi').length;
+      document.getElementById('stat-finalized').textContent = classRows.filter(s => s[selectedSemester] !== null && s[selectedSemester] !== undefined).length;
+
+      ['g1', 'g2', 'g3'].forEach(col => {
+        const th = document.getElementById(`th-${col}`);
+        if (!th) return;
+        th.className = col === selectedSemester
+          ? 'px-3 py-3 bg-indigo-50 text-indigo-700 text-center w-20'
+          : 'px-3 py-3 bg-slate-50 text-center w-20';
+      });
+    }
+
+    function updateProgressBar(classRows, activeSem) {
+      const progEl = document.getElementById('semester-progress');
+      const saveBtn = document.getElementById('save-bulk-btn');
+      if (!classRows.length) {
+        progEl.textContent = 'Không có học sinh trong lớp.';
+        saveBtn.disabled = true;
+        return;
+      }
+      if (!activeSem) {
+        progEl.textContent = `Lớp ${currentClass} đã hoàn tất chốt điểm cả 3 kỳ (G1, G2, G3).`;
+        saveBtn.disabled = true;
+        return;
+      }
+      saveBtn.disabled = false;
+      const semName = activeSem === 'g1' ? 'Kỳ 1 (G1)' : activeSem === 'g2' ? 'Kỳ 2 (G2)' : 'Cuối năm (G3)';
+      let filled = 0;
+      for (const s of classRows) {
+        const draftVal = gradeDrafts[s.id];
+        if (draftVal !== undefined && String(draftVal).trim() !== '') {
+          const num = Number(draftVal);
+          if (!Number.isNaN(num) && num >= 0 && num <= 20) filled += 1;
+        }
+      }
+      progEl.textContent = `Lớp ${currentClass} · Đang mở nhập ${semName} · Đã nhập ${filled}/${classRows.length} học sinh`;
+    }
+
+    function renderGradeCell(student, colKey, activeSem) {
+      const savedVal = student[colKey];
+      if (colKey !== activeSem) {
+        const cls = colKey === 'g3' && savedVal !== null && savedVal !== undefined ? 'font-semibold text-slate-900' : 'text-slate-600';
+        return `<td class="px-3 py-2 text-center font-mono text-xs ${cls}">${savedVal ?? '--'}</td>`;
+      }
+      const val = gradeDrafts[student.id] !== undefined ? gradeDrafts[student.id] : '';
+      const isErr = invalidStudentIds.has(student.id);
+      const borderCls = isErr
+        ? 'border-rose-500 bg-rose-50 ring-1 ring-rose-300'
+        : 'border-indigo-300 bg-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-300';
+      return `
+        <td class="px-2 py-1.5 text-center" onclick="event.stopPropagation()">
+          <input
+            type="number"
+            step="0.1"
+            min="0"
+            max="20"
+            placeholder="0-20"
+            value="${val}"
+            data-student-id="${student.id}"
+            oninput="onInlineGradeInput(${student.id}, this.value)"
+            onfocus="selectStudent(${student.id})"
+            class="w-16 rounded-md border ${borderCls} px-1.5 py-1 text-xs text-center font-mono outline-none"
+          />
+        </td>
+      `;
+    }
+
+    function onInlineGradeInput(studentId, rawValue) {
+      gradeDrafts[studentId] = rawValue;
+      invalidStudentIds.delete(studentId);
+      const classRows = getClassStudents();
+      updateProgressBar(classRows, getActiveSemester(classRows));
+    }
+
+    function renderTable() {
+      const classRows = getClassStudents();
+      const activeSem = getActiveSemester(classRows);
+      updateKPIs(classRows);
+      updateProgressBar(classRows, activeSem);
+
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const filtered = classRows.filter(s =>
+        !q || s.student_code.toLowerCase().includes(q) || s.full_name.toLowerCase().includes(q)
+      );
+
+      const tbody = document.getElementById('gradebook-tbody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-6 text-center text-slate-400">Không có học sinh phù hợp.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        const conf = s.confidence !== null && s.confidence !== undefined ? `${(s.confidence * 100).toFixed(1)}%` : '--';
+        const isSel = s.id === selectedStudentId;
+        return `
+          <tr onclick="selectStudent(${s.id})" class="cursor-pointer hover:bg-indigo-50/50 ${isSel ? 'bg-indigo-50/80' : ''}">
+            <td class="px-3 py-2.5 font-mono text-xs font-semibold text-slate-700">${s.student_code}</td>
+            <td class="px-3 py-2.5 font-medium text-slate-900">${s.full_name}</td>
+            <td class="px-3 py-2.5 text-xs text-slate-600">${s.class_name}</td>
+            ${renderGradeCell(s, 'g1', activeSem)}
+            ${renderGradeCell(s, 'g2', activeSem)}
+            ${renderGradeCell(s, 'g3', activeSem)}
+            <td class="px-3 py-2.5">${formatLabelBadge(s.predicted_label)}</td>
+            <td class="px-3 py-2.5 text-right font-mono text-xs text-slate-700">${conf}</td>
+            <td class="px-3 py-2.5">${formatAlertStatus(s)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function onClassChange() {
+      currentClass = document.getElementById('class-select').value;
+      gradeDrafts = {};
+      invalidStudentIds.clear();
+      document.getElementById('bulk-error').classList.add('hidden');
+      document.getElementById('bulk-success').classList.add('hidden');
+      const classRows = getClassStudents();
+      selectedSemester = getActiveSemester(classRows) || 'g3';
+      document.getElementById('semester-select').value = selectedSemester;
+      selectedStudentId = classRows.length ? classRows[0].id : null;
+      renderTable();
+      if (selectedStudentId !== null) {
+        refreshSelectedStudent(selectedStudentId);
+      }
+    }
+
+    function onSemesterChange() {
+      selectedSemester = document.getElementById('semester-select').value;
+      updateKPIs(getClassStudents());
+    }
+
+    async function selectStudent(studentId) {
+      if (selectedStudentId === studentId && selectedDetail) return;
+      selectedStudentId = studentId;
+      // Highlight selected row without wiping active input focus unnecessarily
+      document.querySelectorAll('#gradebook-tbody tr').forEach(tr => tr.classList.remove('bg-indigo-50/80'));
+      const inputEl = document.querySelector(`input[data-student-id="${studentId}"]`);
+      if (inputEl) inputEl.closest('tr')?.classList.add('bg-indigo-50/80');
+      await refreshSelectedStudent(studentId);
+    }
+
+    async function refreshSelectedStudent(studentId) {
+      const detail = await fetch(`/students/${studentId}/gradebook`).then(r => r.json());
+      selectedDetail = detail;
+
+      document.getElementById('selected-code-badge').textContent = detail.student_code;
+      document.getElementById('selected-student-info').textContent =
+        `${detail.full_name} · Lớp ${detail.class_name} · Trượt môn: ${detail.failures} · Nghỉ: ${detail.absences} buổi`;
+      document.getElementById('ro-g1').value = detail.g1 ?? '--';
+      document.getElementById('ro-g2').value = detail.g2 ?? '--';
+      document.getElementById('ro-g3').value = detail.g3 ?? '--';
+
+      const stageSnapshots = getStageSnapshots(detail);
+      const latestAvailable = ['stage3', 'stage2', 'stage1'].find(s => Boolean(stageSnapshots[s])) || 'stage1';
+      activeStageTab = latestAvailable;
+      renderStageTabsAndProbabilities();
+    }
+
+    function getStageSnapshots(detail) {
+      const map = {};
+      for (const h of (detail?.history || [])) {
+        map[h.stage_used] = h; // keep latest snapshot for each stage
+      }
+      return map;
+    }
+
+    function selectStageTab(stage) {
+      const snapshots = getStageSnapshots(selectedDetail);
+      if (!snapshots[stage]) return;
+      activeStageTab = stage;
+      renderStageTabsAndProbabilities();
+    }
+
+    function renderStageTabsAndProbabilities() {
+      const snapshots = getStageSnapshots(selectedDetail);
+      const tooltips = {
+        stage1: 'Chưa có dữ liệu Stage 1',
+        stage2: 'Chưa có dữ liệu Stage 2 (cần hoàn tất nhập điểm G1 cho cả lớp)',
+        stage3: 'Chưa có dữ liệu Stage 3 (cần hoàn tất nhập điểm G2 cho cả lớp)'
       };
+
+      ['stage1', 'stage2', 'stage3'].forEach(stage => {
+        const btn = document.getElementById(`stage-tab-${stage}`);
+        const available = Boolean(snapshots[stage]);
+        btn.disabled = !available;
+        btn.title = available ? `Xem xác suất dự báo ${stage.toUpperCase()}` : tooltips[stage];
+        if (!available) {
+          btn.className = `px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${STAGE_TAB_STYLES[stage].disabled}`;
+        } else if (activeStageTab === stage) {
+          btn.className = `px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${STAGE_TAB_STYLES[stage].active}`;
+        } else {
+          btn.className = `px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${STAGE_TAB_STYLES[stage].idle}`;
+        }
+      });
+
+      const snap = snapshots[activeStageTab];
+      const container = document.getElementById('prob-bars');
+      if (!snap || !snap.probabilities) {
+        container.innerHTML = '<p class="text-xs text-slate-400 italic">Chưa có dữ liệu dự báo cho giai đoạn này.</p>';
+        return;
+      }
+
+      const order = ['Gioi', 'Kha', 'Trung_binh', 'Yeu'];
+      const colors = {
+        Gioi: 'bg-emerald-500',
+        Kha: 'bg-sky-500',
+        Trung_binh: 'bg-amber-500',
+        Yeu: 'bg-rose-500'
+      };
+      container.innerHTML = order.map(k => {
+        const pct = ((snap.probabilities[k] || 0) * 100).toFixed(1);
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-medium text-slate-700">${LABEL_VN[k]}</span>
+              <span class="font-mono text-slate-600">${pct}%</span>
+            </div>
+            <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+              <div class="${colors[k]} h-2 rounded-full transition-all" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function saveClassGrades() {
+      const errEl = document.getElementById('bulk-error');
+      const okEl = document.getElementById('bulk-success');
+      errEl.classList.add('hidden');
+      okEl.classList.add('hidden');
+
+      const classRows = getClassStudents();
+      const activeSem = getActiveSemester(classRows);
+      if (!activeSem) return;
+
+      const missingCodes = [];
+      const outOfRangeCodes = [];
+      const payloadGrades = [];
+      invalidStudentIds.clear();
+
+      for (const s of classRows) {
+        const raw = gradeDrafts[s.id];
+        if (raw === undefined || String(raw).trim() === '') {
+          missingCodes.push(s.student_code);
+          invalidStudentIds.add(s.id);
+          continue;
+        }
+        const score = Number(raw);
+        if (Number.isNaN(score) || score < 0 || score > 20) {
+          outOfRangeCodes.push(s.student_code);
+          invalidStudentIds.add(s.id);
+          continue;
+        }
+        payloadGrades.push({ student_id: s.id, score });
+      }
+
+      if (missingCodes.length > 0 || outOfRangeCodes.length > 0) {
+        const msgs = [];
+        if (missingCodes.length > 0) {
+          msgs.push(`Bắt buộc nhập đủ 100% học sinh trong lớp ${currentClass}. Còn thiếu: ${missingCodes.join(', ')}`);
+        }
+        if (outOfRangeCodes.length > 0) {
+          msgs.push(`Điểm phải trong khoảng 0.0 – 20.0 tại mã HS: ${outOfRangeCodes.join(', ')}`);
+        }
+        errEl.textContent = msgs.join(' | ');
+        errEl.classList.remove('hidden');
+        renderTable();
+        return;
+      }
+
+      const updatedBy = document.getElementById('input-updated-by').value.trim() || 'gv_chunhiem';
+      const saveBtn = document.getElementById('save-bulk-btn');
+      saveBtn.disabled = true;
+
       try {
-        const res = await fetch('/predict', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify(payload)
+        const res = await fetch('/students/grades/bulk', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            class_name: currentClass,
+            semester: activeSem,
+            updated_by: updatedBy,
+            grades: payloadGrades
+          })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(JSON.stringify(data.detail));
-        document.getElementById('prediction-value').textContent = Number(data.prediction).toFixed(2);
-        document.getElementById('prediction-label').textContent = `Xếp loại: ${data.grade_label}`;
-        document.getElementById('prediction-version').textContent = `Model: ${data.model_version} | Env: ${data.environment}`;
+        if (!res.ok) {
+          throw new Error(data.detail || JSON.stringify(data));
+        }
+
+        gradeDrafts = {};
+        invalidStudentIds.clear();
+        await loadStudents(true);
+        const semText = activeSem.toUpperCase();
+        okEl.textContent = `Đã lưu thành công điểm ${semText} cho toàn bộ ${data.length} học sinh lớp ${currentClass}.`;
+        okEl.classList.remove('hidden');
       } catch (err) {
-        errBox.textContent = `Lỗi: ${err.message}`;
-        errBox.classList.remove('hidden');
+        errEl.textContent = `Lỗi: ${err.message}`;
+        errEl.classList.remove('hidden');
+      } finally {
+        const updatedClassRows = getClassStudents();
+        saveBtn.disabled = !getActiveSemester(updatedClassRows);
       }
-    });
-    init();
+    }
+
+    async function loadStudents(preserveClass = false) {
+      allStudents = await fetch('/students').then(r => r.json());
+      const classes = [...new Set(allStudents.map(s => s.class_name))].sort();
+      const selectEl = document.getElementById('class-select');
+      selectEl.innerHTML = classes.map(c => `<option value="${c}">${c}</option>`).join('');
+
+      if (!preserveClass || !classes.includes(currentClass)) {
+        currentClass = classes[0] || '';
+      }
+      selectEl.value = currentClass;
+
+      const classRows = getClassStudents();
+      selectedSemester = getActiveSemester(classRows) || 'g3';
+      document.getElementById('semester-select').value = selectedSemester;
+      if (!classRows.some(s => s.id === selectedStudentId)) {
+        selectedStudentId = classRows.length ? classRows[0].id : null;
+      }
+
+      renderTable();
+      if (selectedStudentId !== null) {
+        await refreshSelectedStudent(selectedStudentId);
+      }
+    }
+
+    loadStudents();
   </script>
 </body>
+
 </html>

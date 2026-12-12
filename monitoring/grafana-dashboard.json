@@ -1,32 +1,52 @@
 {
   "uid": "dt11-mlops-dashboard",
-  "title": "DT11 MLOps – Dự báo Kết quả Học tập (4 Tín hiệu vàng)",
+  "title": "DT11 MLOps – Dự báo Học lực Đa Giai đoạn (4 Tín hiệu vàng)",
   "timezone": "browser",
   "schemaVersion": 39,
   "panels": [
     {
       "id": 1,
       "type": "timeseries",
-      "title": "1. Lưu lượng dự báo (Predictions/s)",
-      "targets": [{"expr": "rate(mlops_predictions_total[1m])"}]
+      "title": "1. Lưu lượng dự báo theo Stage (Predictions/s)",
+      "targets": [
+        {
+          "expr": "sum by (stage) (rate(mlops_predictions_total[1m]))",
+          "legendFormat": "{{stage}}"
+        }
+      ]
     },
     {
       "id": 2,
       "type": "timeseries",
-      "title": "2. Tỉ lệ lỗi dự báo (%)",
-      "targets": [{"expr": "rate(mlops_predictions_total{status='error'}[5m]) / rate(mlops_predictions_total[5m])"}]
+      "title": "2. Tỉ lệ lỗi dự báo theo Stage (%)",
+      "targets": [
+        {
+          "expr": "sum by (stage) (rate(mlops_predictions_total{status='error'}[5m])) / sum by (stage) (rate(mlops_predictions_total[5m]))",
+          "legendFormat": "{{stage}}"
+        }
+      ]
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "3. Độ trễ trung bình xử lý model (s)",
-      "targets": [{"expr": "rate(mlops_prediction_duration_seconds_sum[5m]) / rate(mlops_predictions_total[5m])"}]
+      "title": "3. Độ trễ trung bình xử lý model theo Stage (s)",
+      "targets": [
+        {
+          "expr": "sum by (stage) (rate(mlops_prediction_duration_seconds_sum[5m])) / sum by (stage) (rate(mlops_predictions_total[5m]))",
+          "legendFormat": "{{stage}}"
+        }
+      ]
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "4. Trạng thái Model Loaded",
-      "targets": [{"expr": "mlops_model_loaded"}]
+      "title": "4. Trạng thái Model Loaded theo Stage",
+      "targets": [
+        {
+          "expr": "mlops_model_loaded",
+          "legendFormat": "{{stage}}"
+        }
+      ]
     }
   ]
 }

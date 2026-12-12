@@ -1,0 +1,47 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Jupyter Notebook checkpoints
+.ipynb_checkpoints/
+
+# SQLite runtime & local database files
+data/*.db
+data/*.db-wal
+data/*.db-shm
+*.sqlite
+*.sqlite3
+
+# Environment variables & Kubernetes secrets
+.env
+.env.*
+!.env.example
+deploy/**/secret.yaml
+!deploy/**/secret.example.yaml
+
+# Vagrant local state
+.vagrant/
+
+# Logs & temp files
+*.log
+tmp/
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
