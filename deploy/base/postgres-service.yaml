@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: dt11-postgres
+  labels:
+    app: dt11-postgres
+spec:
+  selector:
+    app: dt11-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

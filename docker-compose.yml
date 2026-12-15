@@ -1,4 +1,21 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dt11-postgres
+    environment:
+      - POSTGRES_USER=dt11_user
+      - POSTGRES_PASSWORD=dt11_dev_password
+      - POSTGRES_DB=dt11_db
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dt11_user -d dt11_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   mlops-app:
     build:
       context: .
@@ -10,7 +27,11 @@ services:
       - APP_ENV=dev
       - MODEL_VERSION=v2-multistage
       - MODEL_DIR=app/models
-      - DATABASE_URL=sqlite:///data/app.db
-    volumes:
-      - ./data:/srv/data
+      - DATABASE_URL=postgresql+psycopg://dt11_user:dt11_dev_password@postgres:5432/dt11_db
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  pgdata:

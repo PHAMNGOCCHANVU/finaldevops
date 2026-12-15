@@ -1,13 +1,30 @@
-"""SQLite storage layer for DT11 multi-stage gradebooks and prediction history."""
+"""SQLAlchemy dual-backend storage layer (SQLite for tests, PostgreSQL for runtime)."""
 
 from __future__ import annotations
 
 import csv
 import json
-import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    create_engine,
+    event,
+    insert,
+    text,
+)
+from sqlalchemy.engine import Connection, Engine, RowMapping
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.core.features import (
@@ -37,6 +54,76 @@ DEMO_STUDENTS_META = [
 
 ACADEMIC_YEAR_DEFAULT = "2025-2026"
 
+metadata = MetaData()
+
+students_table = Table(
+    "students",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("student_code", Text, nullable=False, unique=True),
+    Column("full_name", Text, nullable=False),
+    Column("class_name", Text, nullable=False),
+    Column("school", Text, nullable=False),
+    Column("sex", Text, nullable=False),
+    Column("age", Integer, nullable=False),
+    Column("studytime", Integer, nullable=False),
+    Column("failures", Integer, nullable=False),
+    Column("absences", Integer, nullable=False),
+    Column("profile_json", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+    Index("idx_students_class_name", "class_name"),
+)
+
+gradebooks_table = Table(
+    "gradebooks",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column(
+        "student_id",
+        Integer,
+        ForeignKey("students.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    ),
+    Column("academic_year", Text, nullable=False, server_default=ACADEMIC_YEAR_DEFAULT),
+    Column("current_stage", Integer, nullable=False, server_default="1"),
+    Column("g1", Float(precision=53)),
+    Column("g2", Float(precision=53)),
+    Column("g3", Float(precision=53)),
+    Column("updated_by", Text, nullable=False, server_default="system"),
+    Column("updated_at", Text, nullable=False),
+    CheckConstraint("current_stage IN (1, 2, 3)", name="ck_gradebooks_stage"),
+    CheckConstraint("g1 IS NULL OR (g1 >= 0.0 AND g1 <= 20.0)", name="ck_gradebooks_g1"),
+    CheckConstraint("g2 IS NULL OR (g2 >= 0.0 AND g2 <= 20.0)", name="ck_gradebooks_g2"),
+    CheckConstraint("g3 IS NULL OR (g3 >= 0.0 AND g3 <= 20.0)", name="ck_gradebooks_g3"),
+    CheckConstraint("g2 IS NULL OR g1 IS NOT NULL", name="ck_gradebooks_g2_requires_g1"),
+)
+
+prediction_history_table = Table(
+    "prediction_history",
+    metadata,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column(
+        "student_id",
+        Integer,
+        ForeignKey("students.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("stage_used", Text, nullable=False),
+    Column("predicted_label", Text, nullable=False),
+    Column("confidence", Float(precision=53), nullable=False),
+    Column("probabilities_json", Text, nullable=False),
+    Column("model_version", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+    CheckConstraint(
+        "stage_used IN ('stage1', 'stage2', 'stage3')",
+        name="ck_pred_history_stage",
+    ),
+    Index("idx_pred_hist_student_id", "student_id"),
+)
+
+_ENGINES: dict[str, Engine] = {}
+
 
 def resolve_sqlite_path(db_url: str | None = None) -> str:
     """Convert DATABASE_URL (e.g. sqlite:///data/app.db) into a filesystem path."""
@@ -53,15 +140,53 @@ def resolve_sqlite_path(db_url: str | None = None) -> str:
     return raw_path
 
 
-def get_connection(db_url: str | None = None) -> sqlite3.Connection:
-    """Open a SQLite connection with foreign_keys and WAL mode enabled."""
-    db_path = resolve_sqlite_path(db_url)
-    conn = sqlite3.connect(db_path, check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON;")
-    if db_path != ":memory:":
-        conn.execute("PRAGMA journal_mode = WAL;")
-    return conn
+def _resolve_db_url(db_url: str | None = None) -> str:
+    url = db_url or settings.DATABASE_URL
+    if "://" not in url:
+        return f"sqlite:///{url}"
+    return url
+
+
+def get_engine(db_url: str | None = None) -> Engine:
+    """Return a cached SQLAlchemy Engine configured for SQLite or PostgreSQL."""
+    url = _resolve_db_url(db_url)
+    cached = _ENGINES.get(url)
+    if cached is not None:
+        return cached
+
+    if url.startswith("sqlite"):
+        db_path = resolve_sqlite_path(url)
+        engine = create_engine(url, connect_args={"check_same_thread": False})
+
+        @event.listens_for(engine, "connect")
+        def _set_sqlite_pragmas(dbapi_conn: Any, _conn_record: Any) -> None:
+            cursor = dbapi_conn.cursor()
+            cursor.execute("PRAGMA foreign_keys = ON;")
+            if db_path != ":memory:":
+                cursor.execute("PRAGMA journal_mode = WAL;")
+            cursor.close()
+
+    else:
+        engine = create_engine(
+            url,
+            pool_pre_ping=True,
+            pool_size=5,
+            max_overflow=10,
+        )
+
+    _ENGINES[url] = engine
+    return engine
+
+
+def check_db_connection(db_url: str | None = None) -> bool:
+    """Execute a lightweight SELECT 1 probe to verify database connectivity."""
+    try:
+        engine = get_engine(db_url)
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True
+    except SQLAlchemyError:
+        return False
 
 
 def _utc_now() -> str:
@@ -101,64 +226,21 @@ def init_db(
     model_service: ModelService | None = None,
     db_url: str | None = None,
 ) -> None:
-    """Initialize SQLite schema and seed demo students if empty."""
-    conn = get_connection(db_url)
-    try:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS students (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                student_code TEXT NOT NULL UNIQUE,
-                full_name TEXT NOT NULL,
-                class_name TEXT NOT NULL,
-                school TEXT NOT NULL,
-                sex TEXT NOT NULL,
-                age INTEGER NOT NULL,
-                studytime INTEGER NOT NULL,
-                failures INTEGER NOT NULL,
-                absences INTEGER NOT NULL,
-                profile_json TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
+    """Initialize schema via SQLAlchemy and seed demo students safely across concurrent Pods."""
+    engine = get_engine(db_url)
+    metadata.create_all(engine)
 
-            CREATE TABLE IF NOT EXISTS gradebooks (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                student_id INTEGER NOT NULL UNIQUE,
-                academic_year TEXT NOT NULL DEFAULT '2025-2026',
-                current_stage INTEGER NOT NULL DEFAULT 1 CHECK (current_stage IN (1, 2, 3)),
-                g1 REAL CHECK (g1 IS NULL OR (g1 >= 0.0 AND g1 <= 20.0)),
-                g2 REAL CHECK (g2 IS NULL OR (g2 >= 0.0 AND g2 <= 20.0)),
-                g3 REAL CHECK (g3 IS NULL OR (g3 >= 0.0 AND g3 <= 20.0)),
-                updated_by TEXT NOT NULL DEFAULT 'system',
-                updated_at TEXT NOT NULL,
-                CHECK (g2 IS NULL OR g1 IS NOT NULL),
-                FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
-            );
+    with engine.begin() as conn:
+        if engine.dialect.name == "postgresql":
+            conn.execute(text("SELECT pg_advisory_xact_lock(170411)"))
 
-            CREATE TABLE IF NOT EXISTS prediction_history (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                student_id INTEGER NOT NULL,
-                stage_used TEXT NOT NULL CHECK (stage_used IN ('stage1', 'stage2', 'stage3')),
-                predicted_label TEXT NOT NULL,
-                confidence REAL NOT NULL,
-                probabilities_json TEXT NOT NULL,
-                model_version TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
-            );
-            """
-        )
-
-        existing = conn.execute("SELECT COUNT(*) FROM students").fetchone()[0]
+        existing = conn.execute(text("SELECT COUNT(*) FROM students")).scalar_one()
         if existing == 0:
             _seed_demo_data(conn, model_service=model_service)
-        conn.commit()
-    finally:
-        conn.close()
 
 
 def _insert_prediction_snapshot(
-    conn: sqlite3.Connection,
+    conn: Connection,
     student_id: int,
     profile: dict[str, Any],
     g1: float | None,
@@ -169,27 +251,21 @@ def _insert_prediction_snapshot(
     pred = model_service.predict_profile(profile, g1=g1, g2=g2)
     ts = created_at or _utc_now()
     conn.execute(
-        """
-        INSERT INTO prediction_history (
-            student_id, stage_used, predicted_label, confidence,
-            probabilities_json, model_version, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            student_id,
-            pred["stage_used"],
-            pred["predicted_label"],
-            pred["confidence"],
-            json.dumps(pred["probabilities"], ensure_ascii=False),
-            pred["model_version"],
-            ts,
-        ),
+        insert(prediction_history_table).values(
+            student_id=student_id,
+            stage_used=pred["stage_used"],
+            predicted_label=pred["predicted_label"],
+            confidence=pred["confidence"],
+            probabilities_json=json.dumps(pred["probabilities"], ensure_ascii=False),
+            model_version=pred["model_version"],
+            created_at=ts,
+        )
     )
     return pred
 
 
 def _seed_demo_data(
-    conn: sqlite3.Connection,
+    conn: Connection,
     model_service: ModelService | None = None,
 ) -> None:
     profiles = _load_seed_profiles(len(DEMO_STUDENTS_META))
@@ -198,49 +274,39 @@ def _seed_demo_data(
     for (code, full_name, class_name, g1, g2, g3), prof in zip(
         DEMO_STUDENTS_META, profiles
     ):
-        cur = conn.execute(
-            """
-            INSERT INTO students (
-                student_code, full_name, class_name, school, sex, age,
-                studytime, failures, absences, profile_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                code,
-                full_name,
-                class_name,
-                str(prof["school"]),
-                str(prof["sex"]),
-                int(prof["age"]),
-                int(prof["studytime"]),
-                int(prof["failures"]),
-                int(prof["absences"]),
-                json.dumps(prof, ensure_ascii=False),
-                now,
-            ),
-        )
-        student_id = cur.lastrowid
+        student_id = conn.execute(
+            insert(students_table)
+            .values(
+                student_code=code,
+                full_name=full_name,
+                class_name=class_name,
+                school=str(prof["school"]),
+                sex=str(prof["sex"]),
+                age=int(prof["age"]),
+                studytime=int(prof["studytime"]),
+                failures=int(prof["failures"]),
+                absences=int(prof["absences"]),
+                profile_json=json.dumps(prof, ensure_ascii=False),
+                created_at=now,
+            )
+            .returning(students_table.c.id)
+        ).scalar_one()
+
         current_stage = _compute_current_stage(g1, g2)
         conn.execute(
-            """
-            INSERT INTO gradebooks (
-                student_id, academic_year, current_stage, g1, g2, g3, updated_by, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                student_id,
-                ACADEMIC_YEAR_DEFAULT,
-                current_stage,
-                g1,
-                g2,
-                g3,
-                "seed",
-                now,
-            ),
+            insert(gradebooks_table).values(
+                student_id=student_id,
+                academic_year=ACADEMIC_YEAR_DEFAULT,
+                current_stage=current_stage,
+                g1=g1,
+                g2=g2,
+                g3=g3,
+                updated_by="seed",
+                updated_at=now,
+            )
         )
 
         if model_service is not None and model_service.all_stages_loaded():
-            # Seed progression snapshots so UI history immediately shows evolution
             _insert_prediction_snapshot(
                 conn, student_id, prof, None, None, model_service, created_at=now
             )
@@ -255,7 +321,7 @@ def _seed_demo_data(
 
 
 def _format_student_row(
-    row: sqlite3.Row,
+    row: RowMapping,
     stage_predictions: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     probs = (
@@ -296,110 +362,116 @@ def _format_student_row(
 
 def list_students_with_gradebooks(db_url: str | None = None) -> list[dict[str, Any]]:
     """Return all students joined with their gradebook and latest prediction snapshot."""
-    conn = get_connection(db_url)
-    try:
+    engine = get_engine(db_url)
+    with engine.connect() as conn:
         rows = conn.execute(
-            """
-            SELECT
-                s.id, s.student_code, s.full_name, s.class_name,
-                s.school, s.sex, s.age, s.studytime, s.failures, s.absences,
-                g.academic_year, g.current_stage, g.g1, g.g2, g.g3,
-                g.updated_by, g.updated_at,
-                ph.stage_used, ph.predicted_label, ph.confidence,
-                ph.probabilities_json, ph.model_version
-            FROM students s
-            JOIN gradebooks g ON g.student_id = s.id
-            LEFT JOIN prediction_history ph ON ph.id = (
-                SELECT p2.id FROM prediction_history p2
-                WHERE p2.student_id = s.id
-                ORDER BY p2.id DESC
-                LIMIT 1
+            text(
+                """
+                SELECT
+                    s.id, s.student_code, s.full_name, s.class_name,
+                    s.school, s.sex, s.age, s.studytime, s.failures, s.absences,
+                    g.academic_year, g.current_stage, g.g1, g.g2, g.g3,
+                    g.updated_by, g.updated_at,
+                    ph.stage_used, ph.predicted_label, ph.confidence,
+                    ph.probabilities_json, ph.model_version
+                FROM students s
+                JOIN gradebooks g ON g.student_id = s.id
+                LEFT JOIN prediction_history ph ON ph.id = (
+                    SELECT p2.id FROM prediction_history p2
+                    WHERE p2.student_id = s.id
+                    ORDER BY p2.id DESC
+                    LIMIT 1
+                )
+                ORDER BY s.student_code ASC
+                """
             )
-            ORDER BY s.student_code ASC
-            """
-        ).fetchall()
-        hist_rows = conn.execute(
-            """
-            SELECT student_id, stage_used, predicted_label
-            FROM prediction_history
-            ORDER BY id ASC
-            """
-        ).fetchall()
-        stage_preds_by_student: dict[int, dict[str, str]] = {}
-        for h in hist_rows:
-            sid = int(h["student_id"])
-            stage_preds_by_student.setdefault(sid, {})[h["stage_used"]] = h["predicted_label"]
+        ).mappings().fetchall()
 
-        return [
-            _format_student_row(r, stage_preds_by_student.get(int(r["id"])))
-            for r in rows
-        ]
-    finally:
-        conn.close()
+        hist_rows = conn.execute(
+            text(
+                """
+                SELECT student_id, stage_used, predicted_label
+                FROM prediction_history
+                ORDER BY id ASC
+                """
+            )
+        ).mappings().fetchall()
+
+    stage_preds_by_student: dict[int, dict[str, str]] = {}
+    for h in hist_rows:
+        sid = int(h["student_id"])
+        stage_preds_by_student.setdefault(sid, {})[h["stage_used"]] = h["predicted_label"]
+
+    return [
+        _format_student_row(r, stage_preds_by_student.get(int(r["id"])))
+        for r in rows
+    ]
 
 
 def get_student_gradebook(
     student_id: int, db_url: str | None = None
 ) -> dict[str, Any] | None:
     """Return detailed gradebook, base profile, and full prediction history for one student."""
-    conn = get_connection(db_url)
-    try:
+    engine = get_engine(db_url)
+    with engine.connect() as conn:
         row = conn.execute(
-            """
-            SELECT
-                s.id, s.student_code, s.full_name, s.class_name,
-                s.school, s.sex, s.age, s.studytime, s.failures, s.absences,
-                s.profile_json,
-                g.academic_year, g.current_stage, g.g1, g.g2, g.g3,
-                g.updated_by, g.updated_at,
-                ph.stage_used, ph.predicted_label, ph.confidence,
-                ph.probabilities_json, ph.model_version
-            FROM students s
-            JOIN gradebooks g ON g.student_id = s.id
-            LEFT JOIN prediction_history ph ON ph.id = (
-                SELECT p2.id FROM prediction_history p2
-                WHERE p2.student_id = s.id
-                ORDER BY p2.id DESC
-                LIMIT 1
-            )
-            WHERE s.id = ?
-            """,
-            (student_id,),
-        ).fetchone()
+            text(
+                """
+                SELECT
+                    s.id, s.student_code, s.full_name, s.class_name,
+                    s.school, s.sex, s.age, s.studytime, s.failures, s.absences,
+                    s.profile_json,
+                    g.academic_year, g.current_stage, g.g1, g.g2, g.g3,
+                    g.updated_by, g.updated_at,
+                    ph.stage_used, ph.predicted_label, ph.confidence,
+                    ph.probabilities_json, ph.model_version
+                FROM students s
+                JOIN gradebooks g ON g.student_id = s.id
+                LEFT JOIN prediction_history ph ON ph.id = (
+                    SELECT p2.id FROM prediction_history p2
+                    WHERE p2.student_id = s.id
+                    ORDER BY p2.id DESC
+                    LIMIT 1
+                )
+                WHERE s.id = :student_id
+                """
+            ),
+            {"student_id": student_id},
+        ).mappings().fetchone()
         if row is None:
             return None
 
         history_rows = conn.execute(
-            """
-            SELECT id, stage_used, predicted_label, confidence,
-                   probabilities_json, model_version, created_at
-            FROM prediction_history
-            WHERE student_id = ?
-            ORDER BY id ASC
-            """,
-            (student_id,),
-        ).fetchall()
+            text(
+                """
+                SELECT id, stage_used, predicted_label, confidence,
+                       probabilities_json, model_version, created_at
+                FROM prediction_history
+                WHERE student_id = :student_id
+                ORDER BY id ASC
+                """
+            ),
+            {"student_id": student_id},
+        ).mappings().fetchall()
 
-        history = [
-            {
-                "id": h["id"],
-                "stage_used": h["stage_used"],
-                "predicted_label": h["predicted_label"],
-                "confidence": h["confidence"],
-                "probabilities": json.loads(h["probabilities_json"]),
-                "model_version": h["model_version"],
-                "created_at": h["created_at"],
-            }
-            for h in history_rows
-        ]
+    history = [
+        {
+            "id": h["id"],
+            "stage_used": h["stage_used"],
+            "predicted_label": h["predicted_label"],
+            "confidence": h["confidence"],
+            "probabilities": json.loads(h["probabilities_json"]),
+            "model_version": h["model_version"],
+            "created_at": h["created_at"],
+        }
+        for h in history_rows
+    ]
 
-        stage_preds = {h["stage_used"]: h["predicted_label"] for h in history}
-        detail = _format_student_row(row, stage_preds)
-        detail["profile"] = json.loads(row["profile_json"])
-        detail["history"] = history
-        return detail
-    finally:
-        conn.close()
+    stage_preds = {h["stage_used"]: h["predicted_label"] for h in history}
+    detail = _format_student_row(row, stage_preds)
+    detail["profile"] = json.loads(row["profile_json"])
+    detail["history"] = history
+    return detail
 
 
 def create_student(
@@ -418,44 +490,41 @@ def create_student(
             merged[k] = v
 
     now = _utc_now()
-    conn = get_connection(db_url)
-    try:
-        cur = conn.execute(
-            """
-            INSERT INTO students (
-                student_code, full_name, class_name, school, sex, age,
-                studytime, failures, absences, profile_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                student_code,
-                full_name,
-                class_name,
-                str(merged["school"]),
-                str(merged["sex"]),
-                int(merged["age"]),
-                int(merged["studytime"]),
-                int(merged["failures"]),
-                int(merged["absences"]),
-                json.dumps(merged, ensure_ascii=False),
-                now,
-            ),
-        )
-        student_id = cur.lastrowid
+    engine = get_engine(db_url)
+    with engine.begin() as conn:
+        student_id = conn.execute(
+            insert(students_table)
+            .values(
+                student_code=student_code,
+                full_name=full_name,
+                class_name=class_name,
+                school=str(merged["school"]),
+                sex=str(merged["sex"]),
+                age=int(merged["age"]),
+                studytime=int(merged["studytime"]),
+                failures=int(merged["failures"]),
+                absences=int(merged["absences"]),
+                profile_json=json.dumps(merged, ensure_ascii=False),
+                created_at=now,
+            )
+            .returning(students_table.c.id)
+        ).scalar_one()
+
         conn.execute(
-            """
-            INSERT INTO gradebooks (
-                student_id, academic_year, current_stage, g1, g2, g3, updated_by, updated_at
-            ) VALUES (?, ?, 1, NULL, NULL, NULL, 'system', ?)
-            """,
-            (student_id, academic_year, now),
+            insert(gradebooks_table).values(
+                student_id=student_id,
+                academic_year=academic_year,
+                current_stage=1,
+                g1=None,
+                g2=None,
+                g3=None,
+                updated_by="system",
+                updated_at=now,
+            )
         )
         _insert_prediction_snapshot(
             conn, student_id, merged, None, None, model_service, created_at=now
         )
-        conn.commit()
-    finally:
-        conn.close()
 
     detail = get_student_gradebook(student_id, db_url=db_url)
     assert detail is not None
@@ -477,11 +546,12 @@ def update_student_grades(
     if g3 is not None and (g1 is None or g2 is None):
         raise ValueError("Không thể lưu G3 khi chưa có đầy đủ điểm G1 và G2")
 
-    conn = get_connection(db_url)
-    try:
+    engine = get_engine(db_url)
+    with engine.begin() as conn:
         row = conn.execute(
-            "SELECT profile_json FROM students WHERE id = ?", (student_id,)
-        ).fetchone()
+            text("SELECT profile_json FROM students WHERE id = :student_id"),
+            {"student_id": student_id},
+        ).mappings().fetchone()
         if row is None:
             return None
 
@@ -490,22 +560,32 @@ def update_student_grades(
         now = _utc_now()
 
         conn.execute(
-            """
-            UPDATE gradebooks
-            SET current_stage = ?, g1 = ?, g2 = ?, g3 = ?, updated_by = ?, updated_at = ?
-            WHERE student_id = ?
-            """,
-            (current_stage, g1, g2, g3, updated_by, now, student_id),
+            text(
+                """
+                UPDATE gradebooks
+                SET current_stage = :current_stage,
+                    g1 = :g1,
+                    g2 = :g2,
+                    g3 = :g3,
+                    updated_by = :updated_by,
+                    updated_at = :updated_at
+                WHERE student_id = :student_id
+                """
+            ),
+            {
+                "current_stage": current_stage,
+                "g1": g1,
+                "g2": g2,
+                "g3": g3,
+                "updated_by": updated_by,
+                "updated_at": now,
+                "student_id": student_id,
+            },
         )
 
-        # Run auto-routed inference to record prediction snapshot (before G3 is finalized,
-        # or final Stage 3 comparison snapshot alongside G3)
         _insert_prediction_snapshot(
             conn, student_id, profile, g1, g2, model_service, created_at=now
         )
-        conn.commit()
-    finally:
-        conn.close()
 
     return get_student_gradebook(student_id, db_url=db_url)
 
@@ -522,18 +602,20 @@ def bulk_update_class_grades(
     if semester not in ("g1", "g2", "g3"):
         raise ValueError(f"Kỳ học không hợp lệ: {semester}")
 
-    conn = get_connection(db_url)
-    try:
+    engine = get_engine(db_url)
+    with engine.begin() as conn:
         rows = conn.execute(
-            """
-            SELECT s.id, s.student_code, s.profile_json, g.g1, g.g2, g.g3
-            FROM students s
-            JOIN gradebooks g ON g.student_id = s.id
-            WHERE s.class_name = ?
-            ORDER BY s.student_code ASC
-            """,
-            (class_name,),
-        ).fetchall()
+            text(
+                """
+                SELECT s.id, s.student_code, s.profile_json, g.g1, g.g2, g.g3
+                FROM students s
+                JOIN gradebooks g ON g.student_id = s.id
+                WHERE s.class_name = :class_name
+                ORDER BY s.student_code ASC
+                """
+            ),
+            {"class_name": class_name},
+        ).mappings().fetchall()
 
         if not rows:
             raise LookupError(f"Không tìm thấy học sinh nào thuộc lớp '{class_name}'")
@@ -587,23 +669,31 @@ def bulk_update_class_grades(
         for sid, profile, g1, g2, g3 in updates:
             current_stage = _compute_current_stage(g1, g2)
             conn.execute(
-                """
-                UPDATE gradebooks
-                SET current_stage = ?, g1 = ?, g2 = ?, g3 = ?, updated_by = ?, updated_at = ?
-                WHERE student_id = ?
-                """,
-                (current_stage, g1, g2, g3, updated_by, now, sid),
+                text(
+                    """
+                    UPDATE gradebooks
+                    SET current_stage = :current_stage,
+                        g1 = :g1,
+                        g2 = :g2,
+                        g3 = :g3,
+                        updated_by = :updated_by,
+                        updated_at = :updated_at
+                    WHERE student_id = :student_id
+                    """
+                ),
+                {
+                    "current_stage": current_stage,
+                    "g1": g1,
+                    "g2": g2,
+                    "g3": g3,
+                    "updated_by": updated_by,
+                    "updated_at": now,
+                    "student_id": sid,
+                },
             )
             _insert_prediction_snapshot(
                 conn, sid, profile, g1, g2, model_service, created_at=now
             )
-
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
 
     all_rows = list_students_with_gradebooks(db_url=db_url)
     class_rows = [r for r in all_rows if r["class_name"] == class_name]

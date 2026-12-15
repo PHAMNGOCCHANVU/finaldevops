@@ -33,8 +33,11 @@ data/*.db-shm
 deploy/**/secret.yaml
 !deploy/**/secret.example.yaml
 
-# Vagrant local state
+# Vagrant local state & k3s runtime artifacts
 .vagrant/
+infra/.k3s-token
+infra/kubeconfig
+*.tar
 
 # Logs & temp files
 *.log

@@ -35,6 +35,7 @@ def test_02_health_and_model_info(isolated_client):
     assert h.status_code == 200
     h_json = h.json()
     assert h_json["status"] == "ok"
+    assert h_json["db_connected"] is True
     assert h_json["model_loaded"] is True
     assert h_json["stages_loaded"] == {
         "stage1": True,

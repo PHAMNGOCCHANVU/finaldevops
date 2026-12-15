@@ -13,13 +13,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     APP_ENV=prod \
     MODEL_VERSION=v2-multistage \
     MODEL_DIR=app/models \
-    DATABASE_URL=sqlite:///data/app.db
+    DATABASE_URL=sqlite:////tmp/app.db
 
 RUN groupadd -g 10001 appuser && \
     useradd -u 10001 -g 10001 -m -s /bin/sh appuser
 
 WORKDIR /srv
-RUN mkdir -p /srv/data && chown -R 10001:10001 /srv/data
 COPY --from=test /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
 COPY --from=test /usr/local/bin /usr/local/bin
 COPY --from=test --chown=10001:10001 /build/app ./app

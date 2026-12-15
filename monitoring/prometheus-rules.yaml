@@ -2,6 +2,9 @@ apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
   name: dt11-mlops-alerts
+  namespace: monitoring
+  labels:
+    release: monitoring
 spec:
   groups:
     - name: dt11-mlops-slo
@@ -24,9 +27,16 @@ spec:
           expr: |
             sum by (stage) (rate(mlops_predictions_total{status="error"}[5m]))
             /
-            sum by (stage) (rate(mlops_predictions_total[5m])) > 0.05
+            clamp_min(sum by (stage) (rate(mlops_predictions_total[5m])), 1e-9) > 0.05
           for: 2m
           labels:
             severity: warning
           annotations:
             summary: "Tỉ lệ lỗi dự báo ở {{ $labels.stage }} vượt ngưỡng 5%"
+        - alert: MLOpsPostgresNotReady
+          expr: kube_statefulset_status_replicas_ready{statefulset="dt11-postgres"} < 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "PostgreSQL StatefulSet tại namespace {{ $labels.namespace }} không sẵn sàng"

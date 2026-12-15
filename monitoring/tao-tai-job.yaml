@@ -1,0 +1,23 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tao-tai-dt11
+  namespace: dt11-prod
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: loadgen
+          image: curlimages/curl:8.11.1
+          command: [sh, -c]
+          args:
+            - |
+              while true; do
+                curl -sS -o /dev/null -w '%{http_code}\n' -X POST http://dt11-mlops/predict \
+                  -H 'Content-Type: application/json' \
+                  -d '{"g1": 14.5, "g2": 15.5, "studytime": 3, "failures": 0, "absences": 2}' || true
+                curl -sS -o /dev/null http://dt11-mlops/health || true
+                sleep 0.05
+              done

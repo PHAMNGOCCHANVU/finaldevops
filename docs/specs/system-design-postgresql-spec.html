@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đặc tả System Design với PostgreSQL — DT11 MLOps</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --stage1: #7c3aed;
+      --stage2: #0284c7;
+      --stage3: #059669;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    .layout {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .toc {
+        position: static !important;
+      }
+    }
+
+    .toc {
+      position: sticky;
+      top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .toc h2 {
+      font-size: 0.9rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc li {
+      margin-bottom: 6px;
+    }
+
+    .toc a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.92rem;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .toc a:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      min-width: 0;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 1.7rem;
+      line-height: 1.25;
+    }
+
+    .hero p {
+      margin: 0;
+      color: #dbeafe;
+      font-size: 0.98rem;
+    }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+    }
+
+    section.card h2 {
+      margin: 0 0 14px;
+      font-size: 1.25rem;
+      color: var(--text);
+      border-bottom: 2px solid var(--surface-alt);
+      padding-bottom: 8px;
+    }
+
+    section.card h3 {
+      margin: 18px 0 8px;
+      font-size: 1.04rem;
+      color: #1e293b;
+    }
+
+    p {
+      margin: 8px 0 12px;
+    }
+
+    code {
+      font-family: Consolas, "Cascadia Code", Menlo, monospace;
+      font-size: 0.88em;
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      margin: 10px 0 14px;
+    }
+
+    .callout {
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      padding: 12px 16px;
+      border-radius: 0 10px 10px 0;
+      margin: 12px 0;
+      font-size: 0.95rem;
+    }
+
+    .callout.warn {
+      border-left-color: var(--warn);
+      background: var(--warn-soft);
+    }
+
+    .callout.accent {
+      border-left-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .kpi {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: var(--surface-alt);
+    }
+
+    .kpi .label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .kpi .value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin: 4px 0;
+      color: var(--text);
+    }
+
+    .kpi .sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 16px;
+      font-size: 0.92rem;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    tr:nth-child(even) td {
+      background: #fcfdff;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .tag.p1 {
+      background: var(--stage1);
+    }
+
+    .tag.p2 {
+      background: var(--stage2);
+    }
+
+    .tag.p3 {
+      background: var(--stage3);
+    }
+
+    .tag.warn {
+      background: var(--warn);
+    }
+
+    .checklist {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0;
+    }
+
+    .checklist li {
+      position: relative;
+      padding: 8px 10px 8px 34px;
+      margin-bottom: 6px;
+      background: var(--surface-alt);
+      border-radius: 8px;
+      font-size: 0.94rem;
+    }
+
+    .checklist li::before {
+      content: "☐";
+      position: absolute;
+      left: 11px;
+      top: 7px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 12px;
+      margin-top: 10px;
+    }
+
+    .roadmap {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .phase-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: #ffffff;
+      border-top: 4px solid var(--primary);
+    }
+
+    .phase-box.p2 {
+      border-top-color: var(--stage2);
+    }
+
+    .phase-box.p3 {
+      border-top-color: var(--stage3);
+    }
+
+    .phase-box.p4 {
+      border-top-color: var(--stage1);
+    }
+
+    .phase-box h4 {
+      margin: 0 0 8px;
+      font-size: 0.98rem;
+    }
+
+    .phase-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="layout">
+    <aside class="toc" aria-label="Mục lục">
+      <h2>Mục lục đặc tả</h2>
+      <ul>
+        <li><a href="#tong-quan">1. Tổng quan &amp; Lý do chuyển đổi</a></li>
+        <li><a href="#kien-truc">2. Kiến trúc cụm k3s 3 Node</a></li>
+        <li><a href="#tai-nguyen">3. Phân bổ Tài nguyên (7 GB RAM)</a></li>
+        <li><a href="#du-lieu">4. Thiết kế Tầng DB (SQLAlchemy)</a></li>
+        <li><a href="#hang-muc">5. Danh mục Việc cần Triển khai</a></li>
+        <li><a href="#lo-trinh">6. Lộ trình &amp; Tiêu chí Nghiệm thu</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <header class="hero">
+        <div class="hero-meta">
+          <span class="badge">DT11 — MLOps: Dự báo kết quả học tập</span>
+          <span class="badge">COMP1704 – Nhập môn DevOps</span>
+          <span class="badge">System Design: Stateless FastAPI + PostgreSQL 16</span>
+        </div>
+        <h1>Đặc tả System Design với PostgreSQL &amp; Kế hoạch Triển khai</h1>
+        <p>
+          Nâng cấp tầng lưu trữ từ SQLite sang <strong>PostgreSQL 16 (Alpine)</strong> để biến tầng ứng dụng FastAPI
+          thành <strong>100% Stateless</strong>, cho phép HPA &amp; RollingUpdate rải đều Pod trên cả 2 worker node,
+          tối ưu cho cụm lab <code>k3s</code> 3 node (4 vCPU / 7 GB RAM).
+        </p>
+      </header>
+
+      <!-- 1. TỔNG QUAN -->
+      <section id="tong-quan" class="card">
+        <h2>1. Tổng quan &amp; Lý do nâng cấp sang PostgreSQL</h2>
+        <p>
+          Khi triển khai ứng dụng bảng điểm đa giai đoạn (<code>Stage 1 → Stage 2 → Stage 3</code>) trên cụm Kubernetes
+          nhiều node với <code>replicas &gt;= 2</code> và HPA, việc dùng SQLite + PVC <code>ReadWriteOnce</code> buộc
+          mọi Pod phải gom về cùng 1 node (<code>podAffinity</code>) để tránh lỗi <code>Multi-Attach</code>. Chuyển
+          sang <strong>PostgreSQL</strong> giải quyết triệt để các giới hạn này:
+        </p>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="label">Tầng App FastAPI</div>
+            <div class="value">100% Stateless</div>
+            <div class="sub">Không gắn PVC vào Pod App; rải đều Pod sang cả <code>agent1</code> và <code>agent2</code>.</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Ghi đồng thời (Batch API)</div>
+            <div class="value">MVCC An toàn</div>
+            <div class="sub"><code>PUT /students/grades/bulk</code> chạy transaction đồng thời không bị khóa file.</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Bảo mật DevSecOps</div>
+            <div class="value">K8s Secret thực tế</div>
+            <div class="sub">Nạp <code>DATABASE_URL</code> &amp; <code>POSTGRES_PASSWORD</code> từ Kubernetes Secret.</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Kiểm thử CI siêu nhanh</div>
+            <div class="value">Dual-Backend</div>
+            <div class="sub"><code>pytest</code> vẫn dùng SQLite tạm; Docker/K8s chạy PostgreSQL qua SQLAlchemy.</div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Tiêu chí</th>
+              <th>SQLite + PVC RWO (Cũ)</th>
+              <th>PostgreSQL 16 + Stateless App (Mới)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Phân tán Pod trên 2 worker node</td>
+              <td>Bị ép về 1 node bằng <code>podAffinity</code></td>
+              <td>Rải đều đa node bằng <code>podAntiAffinity</code> (ưu tiên cân bằng tải)</td>
+            </tr>
+            <tr>
+              <td>RollingUpdate &amp; HPA</td>
+              <td>Phụ thuộc 1 node duy nhất, dễ nghẽn tài nguyên</td>
+              <td>Scale ngang mượt mà từ <code>2 → 4</code> Pod trên cả 2 agent node</td>
+            </tr>
+            <tr>
+              <td>Khả năng chịu lỗi ở tầng App</td>
+              <td>Mất 1 node giữ PVC = sập toàn bộ App</td>
+              <td>Mất 1 worker node vẫn còn Pod App ở node còn lại phục vụ</td>
+            </tr>
+            <tr>
+              <td>Chi phí tài nguyên thêm</td>
+              <td>0 MB (nhúng trong App)</td>
+              <td>~<code>128–256 MB RAM</code> cho <code>postgres:16-alpine</code> (phù hợp cụm 7 GB)</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 2. KIẾN TRÚC -->
+      <section id="kien-truc" class="card">
+        <h2>2. Kiến trúc Hệ thống trên Cụm k3s 3 Node</h2>
+        <p>
+          Sơ đồ bên dưới ánh xạ chính xác các thành phần vào 3 máy ảo trong <code>infra/Vagrantfile</code>
+          (<code>k3s-server</code>, <code>k3s-agent1</code>, <code>k3s-agent2</code>) cùng luồng CI/CD từ GitLab.
+        </p>
+
+        <div class="svg-wrap">
+          <svg viewBox="0 0 980 390" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img"
+            aria-label="Sơ đồ System Design với PostgreSQL trên cụm k3s 3 node">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+              </marker>
+              <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8" />
+              </marker>
+              <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+                orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e" />
+              </marker>
+            </defs>
+
+            <!-- CI/CD Top -->
+            <rect x="20" y="14" width="940" height="52" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="1.8" />
+            <text x="490" y="37" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">
+              GitLab CI/CD Pipeline (.gitlab-ci.yml)
+            </text>
+            <text x="490" y="55" text-anchor="middle" font-size="11" fill="#475569">
+              train_stages.py (Quality Gate) → pytest (SQLite in-memory) → trivy config scan → Docker Build (uid 10001 + 3 .joblib) → Kustomize Deploy
+            </text>
+
+            <!-- Node 1: k3s-server -->
+            <rect x="20" y="92" width="285" height="280" rx="12" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2" />
+            <text x="162" y="114" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">
+              k3s-server (192.168.56.30)
+            </text>
+            <text x="162" y="130" text-anchor="middle" font-size="10.5" fill="#334155">2 vCPU · 3 GB RAM</text>
+
+            <rect x="38" y="146" width="249" height="54" rx="8" fill="#ffffff" stroke="#60a5fa" stroke-width="1.5" />
+            <text x="162" y="168" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1d4ed8">Traefik Ingress Controller</text>
+            <text x="162" y="186" text-anchor="middle" font-size="10.5" fill="#475569">Định tuyến: dev / staging / prod</text>
+
+            <rect x="38" y="214" width="249" height="62" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5" />
+            <text x="162" y="236" text-anchor="middle" font-size="11.5" font-weight="700" fill="#115e59">Prometheus + Grafana</text>
+            <text x="162" y="253" text-anchor="middle" font-size="10.5" fill="#134e4a">Scrape /metrics (stage1..3) · 4 tín hiệu vàng</text>
+            <text x="162" y="268" text-anchor="middle" font-size="10" fill="#134e4a">Limits: Prom 512Mi · Grafana 256Mi</text>
+
+            <rect x="38" y="290" width="249" height="66" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" />
+            <text x="162" y="312" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">k3s Control Plane &amp; Secrets</text>
+            <text x="162" y="330" text-anchor="middle" font-size="10.5" fill="#475569">API Server · HPA Controller · K8s Secret</text>
+            <text x="162" y="346" text-anchor="middle" font-size="10" fill="#64748b">(DATABASE_URL, POSTGRES_PASSWORD)</text>
+
+            <!-- Node 2: k3s-agent1 -->
+            <rect x="335" y="92" width="300" height="280" rx="12" fill="#f0fdf4" stroke="#059669" stroke-width="2" />
+            <text x="485" y="114" text-anchor="middle" font-size="12.5" font-weight="700" fill="#065f46">
+              k3s-agent1 (192.168.56.31)
+            </text>
+            <text x="485" y="130" text-anchor="middle" font-size="10.5" fill="#334155">1 vCPU · 2 GB RAM</text>
+
+            <rect x="353" y="146" width="264" height="72" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.6" />
+            <text x="485" y="168" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">dt11-prod: FastAPI Pod #1 (+HPA)</text>
+            <text x="485" y="186" text-anchor="middle" font-size="10.5" fill="#475569">Stateless · Nạp sẵn 3 model .joblib</text>
+            <text x="485" y="203" text-anchor="middle" font-size="10" fill="#64748b">Req: 100m/192Mi · Lim: 300m/384Mi</text>
+
+            <rect x="353" y="232" width="264" height="54" rx="8" fill="#ffffff" stroke="#a78bfa" stroke-width="1.5" />
+            <text x="485" y="254" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">dt11-dev: FastAPI Pod (1 replica)</text>
+            <text x="485" y="271" text-anchor="middle" font-size="10.5" fill="#475569">Stateless · Môi trường phát triển</text>
+
+            <rect x="353" y="300" width="264" height="56" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5" />
+            <text x="485" y="322" text-anchor="middle" font-size="11.5" font-weight="700" fill="#854d0e">ClusterIP Service: dt11-mlops-svc</text>
+            <text x="485" y="340" text-anchor="middle" font-size="10.5" fill="#713f12">Cân bằng tải đều sang Pod #1 &amp; Pod #2</text>
+
+            <!-- Node 3: k3s-agent2 -->
+            <rect x="665" y="92" width="295" height="280" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />
+            <text x="812" y="114" text-anchor="middle" font-size="12.5" font-weight="700" fill="#5b21b6">
+              k3s-agent2 (192.168.56.32)
+            </text>
+            <text x="812" y="130" text-anchor="middle" font-size="10.5" fill="#334155">1 vCPU · 2 GB RAM</text>
+
+            <rect x="683" y="146" width="259" height="72" rx="8" fill="#ffffff" stroke="#10b981" stroke-width="1.6" />
+            <text x="812" y="168" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">dt11-prod: FastAPI Pod #2 (+HPA)</text>
+            <text x="812" y="186" text-anchor="middle" font-size="10.5" fill="#475569">Stateless · Rải đều qua podAntiAffinity</text>
+            <text x="812" y="203" text-anchor="middle" font-size="10" fill="#64748b">Req: 100m/192Mi · Lim: 300m/384Mi</text>
+
+            <rect x="683" y="232" width="259" height="46" rx="8" fill="#ffffff" stroke="#0284c7" stroke-width="1.5" />
+            <text x="812" y="252" text-anchor="middle" font-size="11.5" font-weight="700" fill="#075985">dt11-staging: FastAPI Pod (1 replica)</text>
+            <text x="812" y="269" text-anchor="middle" font-size="10" fill="#475569">Kiểm thử trước khi duyệt prod</text>
+
+            <rect x="683" y="290" width="259" height="68" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+            <text x="812" y="311" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0369a1">PostgreSQL 16-alpine (StatefulSet)</text>
+            <text x="812" y="328" text-anchor="middle" font-size="10.5" fill="#0c4a6e">Service :5432 + PVC local-path (2Gi)</text>
+            <text x="812" y="344" text-anchor="middle" font-size="10" fill="#0c4a6e">Req: 100m/128Mi · Lim: 300m/384Mi</text>
+
+            <!-- Arrows -->
+            <line x1="287" y1="173" x2="351" y2="173" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arrow-blue)" />
+            <line x1="617" y1="182" x2="681" y2="182" stroke="#1d4ed8" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrow-blue)" />
+            <line x1="617" y1="205" x2="681" y2="318" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="812" y1="218" x2="812" y2="288" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+            <line x1="353" y1="200" x2="289" y2="242" stroke="#0f766e" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arrow-green)" />
+          </svg>
+        </div>
+
+        <div class="callout">
+          <strong>Nguyên tắc tách biệt Stateful / Stateless:</strong>
+          Tất cả Pod FastAPI đều <strong>không chứa trạng thái cục bộ</strong> (model đóng gói sẵn trong image, dữ liệu
+          bảng điểm ghi về PostgreSQL). Nhờ đó có thể bật <code>podAntiAffinity</code> (ưu tiên rải Pod sang các node
+          khác nhau) mà không bao giờ gặp lỗi gắn ổ đĩa.
+        </div>
+      </section>
+
+      <!-- 3. PHÂN BỔ TÀI NGUYÊN -->
+      <section id="tai-nguyen" class="card">
+        <h2>3. Quy hoạch Tài nguyên (Capacity Planning cho Cụm 4 vCPU / 7 GB RAM)</h2>
+        <p>
+          Với cấu hình VM trong <code>infra/Vagrantfile</code> (mỗi agent node có <code>1 vCPU / 2 GB RAM</code>, khả
+          dụng thực tế sau hệ điều hành và kubelet khoảng <code>~1.4–1.5 GB RAM</code>), bảng dưới đây đảm bảo hệ thống
+          chạy ổn định kể cả khi HPA scale <code>prod</code> lên tối đa <code>4 Pod</code>:
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Thành phần</th>
+              <th>Namespace / Vị trí</th>
+              <th>Replicas</th>
+              <th>CPU (Req / Lim)</th>
+              <th>RAM (Req / Lim)</th>
+              <th>Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>FastAPI App (`prod`)</strong></td>
+              <td><code>dt11-prod</code> (rải <code>agent1</code> + <code>agent2</code>)</td>
+              <td><code>2</code> (HPA <code>2..4</code>)</td>
+              <td><code>100m / 300m</code></td>
+              <td><code>192Mi / 384Mi</code></td>
+              <td>HPA kích hoạt ở CPU &gt; 70%; mỗi agent gánh tối đa 2 Pod (~400Mi).</td>
+            </tr>
+            <tr>
+              <td><strong>FastAPI App (`staging`)</strong></td>
+              <td><code>dt11-staging</code></td>
+              <td><code>1</code></td>
+              <td><code>100m / 250m</code></td>
+              <td><code>192Mi / 320Mi</code></td>
+              <td>Giảm từ 2 → 1 để tiết kiệm RAM cho cụm lab.</td>
+            </tr>
+            <tr>
+              <td><strong>FastAPI App (`dev`)</strong></td>
+              <td><code>dt11-dev</code></td>
+              <td><code>1</code></td>
+              <td><code>50m / 200m</code></td>
+              <td><code>160Mi / 256Mi</code></td>
+              <td>Môi trường dev kiểm thử nhanh, không gắn HPA.</td>
+            </tr>
+            <tr>
+              <td><strong>PostgreSQL 16-alpine</strong></td>
+              <td>StatefulSet + PVC <code>2Gi</code></td>
+              <td><code>1</code> / env (hoặc 1 chung)</td>
+              <td><code>100m / 300m</code></td>
+              <td><code>128Mi / 384Mi</code></td>
+              <td>Khuyên chạy 1 StatefulSet cho mỗi namespace (hoặc chia DB logic để tiết kiệm RAM hơn nữa).</td>
+            </tr>
+            <tr>
+              <td><strong>Prometheus + Grafana</strong></td>
+              <td><code>monitoring</code> (<code>k3s-server</code>)</td>
+              <td><code>1 + 1</code></td>
+              <td><code>200m / 600m</code></td>
+              <td><code>384Mi / 768Mi</code></td>
+              <td>Scrape <code>/metrics</code> qua <code>ServiceMonitor</code>, tắt thành phần dư thừa.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout warn">
+          <strong>Lưu ý quan trọng về HPA:</strong>
+          Cần hạ <code>maxReplicas</code> trong <code>deploy/overlays/prod/hpa.yaml</code> từ <code>6</code> xuống
+          <strong><code>4</code></strong> để phù hợp 2 worker node (2 GB RAM/node). Khi bắn tải demo HPA, hệ thống
+          tăng đều <code>2 → 3 → 4</code> Pod trên cả 2 node mà không bị <code>Pending</code> hay <code>OOMKilled</code>.
+        </div>
+      </section>
+
+      <!-- 4. THIẾT KẾ TẦNG DB -->
+      <section id="du-lieu" class="card">
+        <h2>4. Thiết kế Tầng Dữ liệu &amp; Chiến lược Dual-Backend (SQLAlchemy)</h2>
+        <p>
+          Thay vì viết code gắn cứng vào duy nhất driver PostgreSQL (khiến <code>pytest</code> trong CI phải dựng thêm
+          service Postgres), nên chuẩn hóa tầng DB bằng <strong>SQLAlchemy 2.x (Core/Engine)</strong> kết hợp driver
+          <code>psycopg[binary]</code>:
+        </p>
+
+        <ul>
+          <li><strong>Local Test / CI Unit Test (`pytest`):</strong> Dùng <code>sqlite:///.../test_app.db</code> qua
+            <code>tmp_path</code> → 7 bài test vẫn chạy độc lập, không cần container DB phụ.</li>
+          <li><strong>Docker Compose &amp; Kubernetes (`dev`, `staging`, `prod`):</strong> Dùng
+            <code>DATABASE_URL=postgresql+psycopg://dt11_user:&lt;pass&gt;@postgres-svc:5432/dt11_db</code> đọc từ
+            biến môi trường / Kubernetes <code>Secret</code>.</li>
+          <li><strong>Connection Pool:</strong> Cấu hình <code>pool_pre_ping=True</code>, <code>pool_size=5</code>,
+            <code>max_overflow=10</code> để tự phục hồi kết nối nếu Pod PostgreSQL restart.</li>
+        </ul>
+
+        <h3>Ánh xạ Schema từ SQLite sang PostgreSQL</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Bảng</th>
+              <th>Điều chỉnh cú pháp SQL</th>
+              <th>Ràng buộc &amp; Tối ưu</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>students</code></td>
+              <td><code>INTEGER PRIMARY KEY AUTOINCREMENT</code> → <code>SERIAL PRIMARY KEY</code> (hoặc <code>BIGINT GENERATED ALWAYS AS IDENTITY</code>)</td>
+              <td><code>UNIQUE(student_code)</code>, thêm index <code>idx_students_class_name</code> cho API lọc &amp; batch theo lớp.</td>
+            </tr>
+            <tr>
+              <td><code>gradebooks</code></td>
+              <td><code>REAL</code> → <code>DOUBLE PRECISION</code> (hoặc <code>NUMERIC(4,2)</code>), <code>updated_at TIMESTAMPTZ</code></td>
+              <td>Giữ nguyên <code>CHECK (g2 IS NULL OR g1 IS NOT NULL)</code>, <code>CHECK (0 &lt;= g1 &lt;= 20)</code>, <code>ON DELETE CASCADE</code>.</td>
+            </tr>
+            <tr>
+              <td><code>prediction_history</code></td>
+              <td><code>probabilities_json</code> có thể giữ <code>TEXT</code> hoặc nâng lên <code>JSONB</code></td>
+              <td>Thêm index <code>idx_pred_hist_student_id</code> để truy vấn <code>GET /students</code> và lịch sử theo stage nhanh.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <pre># Ví dụ cấu hình Engine dùng chung cho cả SQLite (test) và PostgreSQL (prod)
+from sqlalchemy import create_engine
+
+def make_engine(db_url: str):
+    if db_url.startswith("sqlite"):
+        return create_engine(db_url, connect_args={"check_same_thread": False})
+    return create_engine(
+        db_url,
+        pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=10,
+    )</pre>
+      </section>
+
+      <!-- 5. DANH MỤC VIỆC CẦN TRIỂN KHAI -->
+      <section id="hang-muc" class="card">
+        <h2>5. Danh mục Các việc Cần Triển khai (Theo từng Nhóm Tệp)</h2>
+
+        <h3><span class="tag p1">Nhóm 1</span> Tầng Ứng dụng Python &amp; Database (<code>app/</code>)</h3>
+        <ul class="checklist">
+          <li><strong><code>app/requirements.txt</code>:</strong> Bổ sung <code>SQLAlchemy&gt;=2.0.30</code> và
+            <code>psycopg[binary]&gt;=3.2.0</code>.</li>
+          <li><strong><code>app/core/config.py</code>:</strong> Giữ mặc định <code>DATABASE_URL</code> an toàn cho local
+            dev/test, hỗ trợ chuẩn chuỗi kết nối <code>postgresql+psycopg://...</code> từ biến môi trường.</li>
+          <li><strong><code>app/db/database.py</code>:</strong> Chuyển toàn bộ truy vấn <code>sqlite3</code> (placeholder
+            <code>?</code>, <code>lastrowid</code>, <code>PRAGMA</code>) sang <code>SQLAlchemy</code> (named
+            parameters <code>:param</code>, <code>RETURNING id</code> / ORM/Core <code>insert().returning()</code>), giữ
+            nguyên transaction nguyên tử cho <code>bulk_update_class_grades()</code> và cơ chế <code>init_db()</code>
+            seed 12 học sinh mẫu an toàn với concurrent startup (xử lý <code>ON CONFLICT DO NOTHING</code> khi 2 Pod
+            khởi động cùng lúc).</li>
+          <li><strong><code>app/routes/prediction.py</code>:</strong> Bổ sung kiểm tra kết nối DB nhẹ
+            (<code>SELECT 1</code>) trong <code>GET /health</code> (trả thêm trường <code>db_connected: bool</code>) để
+            <code>readinessProbe</code> không đẩy traffic vào Pod khi Postgres chưa sẵn sàng.</li>
+          <li><strong><code>app/tests/test_app.py</code>:</strong> Kiểm tra toàn bộ 7 test hiện có vẫn pass 100% trên
+            SQLite tạm, đồng thời bổ sung test kiểm tra <code>db_connected is True</code> trong <code>/health</code>.
+          </li>
+        </ul>
+
+        <h3><span class="tag p2">Nhóm 2</span> Docker &amp; Docker Compose (<code>Dockerfile</code>, <code>docker-compose.yml</code>)</h3>
+        <ul class="checklist">
+          <li><strong><code>Dockerfile</code>:</strong> Giữ multi-stage build (<code>test</code> chạy <code>pytest</code>
+            với SQLite tạm, <code>runtime</code> chạy non-root <code>uid 10001</code>); loại bỏ yêu cầu mount thư mục
+            <code>/srv/data</code> cho SQLite trên container App.</li>
+          <li><strong><code>docker-compose.yml</code>:</strong> Thêm service <code>postgres</code> dùng image
+            <code>postgres:16-alpine</code>, gắn named volume <code>pgdata:/var/lib/postgresql/data</code>, cấu hình
+            <code>healthcheck</code> bằng <code>pg_isready</code>, và cho <code>mlops-app</code> phụ thuộc
+            <code>depends_on: postgres: condition: service_healthy</code> với biến <code>DATABASE_URL</code>.</li>
+        </ul>
+
+        <h3><span class="tag p3">Nhóm 3</span> Kubernetes Manifests &amp; Kustomize (<code>deploy/</code>)</h3>
+        <ul class="checklist">
+          <li><strong><code>deploy/base/postgres-statefulset.yaml</code> (mới):</strong> Triển khai
+            <code>postgres:16-alpine</code> dạng <code>StatefulSet</code> (1 replica), chạy non-root
+            (<code>runAsUser: 999</code>, <code>fsGroup: 999</code>), có <code>readinessProbe</code>/<code>livenessProbe</code>
+            bằng <code>pg_isready</code>, giới hạn tài nguyên (<code>100m/128Mi</code> → <code>300m/384Mi</code>) và
+            <code>volumeClaimTemplates</code> <code>2Gi</code>.</li>
+          <li><strong><code>deploy/base/postgres-service.yaml</code> (mới):</strong> Service <code>ClusterIP</code>
+            (port <code>5432</code>) tên <code>dt11-postgres</code> phục vụ nội bộ trong namespace.</li>
+          <li><strong><code>deploy/base/secret.example.yaml</code>:</strong> Cập nhật mẫu chứa
+            <code>POSTGRES_USER</code>, <code>POSTGRES_PASSWORD</code>, <code>POSTGRES_DB</code>,
+            <code>DATABASE_URL</code>; tạo <code>secret.yaml</code> thực tế ngoài Git (đã được chặn trong
+            <code>.gitignore</code>).</li>
+          <li><strong><code>deploy/base/deployment.yaml</code>:</strong> Gỡ <code>volumeMounts</code>/<code>volumes</code>
+            PVC khỏi Pod FastAPI; nạp <code>DATABASE_URL</code> từ <code>secretKeyRef</code>; thêm
+            <code>podAntiAffinity</code> (ưu tiên rải Pod sang các node khác nhau); chỉnh tài nguyên về
+            <code>requests: 100m / 192Mi</code>, <code>limits: 300m / 384Mi</code>.</li>
+          <li><strong><code>deploy/base/kustomization.yaml</code> &amp; <code>deploy/base/pvc.yaml</code>:</strong> Gỡ
+            <code>pvc.yaml</code> cũ của SQLite, đăng ký <code>postgres-statefulset.yaml</code> và
+            <code>postgres-service.yaml</code>.</li>
+          <li><strong><code>deploy/overlays/staging/</code> &amp; <code>deploy/overlays/prod/</code>:</strong> Đặt
+            <code>staging</code> ở <code>replicas: 1</code>, <code>prod</code> ở <code>replicas: 2</code> và cập nhật
+            <code>deploy/overlays/prod/hpa.yaml</code> thành <code>minReplicas: 2</code>, <code>maxReplicas: 4</code>.
+          </li>
+        </ul>
+
+        <h3><span class="tag warn">Nhóm 4</span> Bảo mật, Monitoring &amp; CI/CD (<code>.gitlab-ci.yml</code>, <code>monitoring/</code>)</h3>
+        <ul class="checklist">
+          <li><strong>Quét bảo mật Trivy:</strong> Chạy <code>trivy config --exit-code 1 --severity HIGH,CRITICAL Dockerfile deploy/</code>
+            đảm bảo mọi manifest mới (đặc biệt <code>postgres-statefulset.yaml</code>) đều khai báo đủ
+            <code>securityContext</code>, <code>resources</code> và không chứa mật khẩu cứng.</li>
+          <li><strong>Monitoring:</strong> Giữ nguyên <code>ServiceMonitor</code>, <code>grafana-dashboard.json</code>
+            và <code>prometheus-rules.yaml</code>; có thể bổ sung alert nếu <code>dt11-postgres</code> pod không Ready
+            quá 1 phút.</li>
+          <li><strong>Tài liệu vận hành (<code>docs/runbook.md</code>):</strong> Bổ sung lệnh sao lưu/khôi phục DB
+            (<code>pg_dump</code> / <code>psql</code>) và lệnh tạo <code>Secret</code> trên cụm k3s trước khi chạy
+            <code>kubectl apply -k</code>.</li>
+        </ul>
+      </section>
+
+      <!-- 6. LỘ TRÌNH & NGHIỆM THU -->
+      <section id="lo-trinh" class="card">
+        <h2>6. Lộ trình Triển khai &amp; Tiêu chí Nghiệm thu</h2>
+        <div class="roadmap">
+          <div class="phase-box">
+            <h4>Pha 1: Chuyển tầng DB</h4>
+            <ul>
+              <li>Thêm SQLAlchemy + psycopg</li>
+              <li>Viết lại <code>app/db/database.py</code></li>
+              <li>Xử lý seed an toàn đa Pod</li>
+              <li>Pass 7/7 <code>pytest</code></li>
+            </ul>
+          </div>
+          <div class="phase-box p2">
+            <h4>Pha 2: Docker Compose</h4>
+            <ul>
+              <li>Thêm <code>postgres:16-alpine</code></li>
+              <li>Test full UI + Bulk API trên Postgres</li>
+              <li>Kiểm tra restart container không mất dữ liệu</li>
+            </ul>
+          </div>
+          <div class="phase-box p3">
+            <h4>Pha 3: K8s Manifests</h4>
+            <ul>
+              <li>Tạo StatefulSet + Service + Secret</li>
+              <li>Bỏ PVC khỏi App, thêm <code>podAntiAffinity</code></li>
+              <li>Chỉnh HPA <code>2..4</code>, Staging <code>1</code></li>
+              <li>Pass <code>trivy config</code></li>
+            </ul>
+          </div>
+          <div class="phase-box p4">
+            <h4>Pha 4: Demo Cụm k3s</h4>
+            <ul>
+              <li>Deploy 3 env <code>dev/staging/prod</code></li>
+              <li>Xác nhận 2 Pod prod chạy trên 2 node khác nhau</li>
+              <li>Test tải HPA <code>2 → 4</code> Pod</li>
+              <li>Kiểm tra Grafana 4 tín hiệu vàng</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="callout accent">
+          <strong>Tiêu chí nghiệm thu cuối cùng:</strong>
+          Chạy <code>kubectl -n dt11-prod get pods -o wide</code> thấy 2 Pod <code>dt11-mlops-app</code> nằm trên 2
+          worker node khác nhau (<code>k3s-agent1</code> &amp; <code>k3s-agent2</code>); giáo viên cập nhật điểm cả lớp
+          qua <code>PUT /students/grades/bulk</code> và F5 nhiều lần luôn thấy dữ liệu đồng nhất 100%; khi bắn tải,
+          HPA scale mượt lên 4 Pod không lỗi volume/OOM; <code>pytest</code> và <code>trivy</code> đều xanh.
+        </div>
+
+        <div class="callout">
+          <strong>Ghi chú cho phần bảo vệ (Hướng mở rộng Production thực tế):</strong>
+          Trong cụm lab 7 GB RAM, PostgreSQL chạy 1 replica dạng StatefulSet là lựa chọn cân bằng nhất. Khi triển khai
+          production thực tế quy mô lớn, chỉ cần thay <code>DATABASE_URL</code> trỏ sang cụm PostgreSQL HA
+          (CloudNativePG / Patroni / Managed RDS) mà <strong>không cần sửa một dòng code nào ở tầng ứng dụng</strong>.
+        </div>
+      </section>
+
+      <footer>
+        Tài liệu đặc tả System Design (PostgreSQL) — Dự án DT11 (COMP1704) · Lưu tại
+        <code>docs/specs/system-design-postgresql-spec.html</code>
+      </footer>
+    </main>
+  </div>
+</body>
+
+</html>

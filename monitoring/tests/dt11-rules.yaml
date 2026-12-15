@@ -1,0 +1,34 @@
+groups:
+  - name: dt11-mlops-slo
+    rules:
+      - alert: MLOpsServiceDown
+        expr: up{job="dt11-mlops"} == 0 or absent(up{job="dt11-mlops"})
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Dịch vụ dự báo DT11 MLOps ngừng hoạt động"
+      - alert: MLOpsModelStageNotLoaded
+        expr: mlops_model_loaded == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Model stage {{ $labels.stage }} chưa được nạp thành công"
+      - alert: MLOpsHighPredictionErrorRate
+        expr: |
+          sum by (stage) (rate(mlops_predictions_total{status="error"}[5m]))
+          /
+          clamp_min(sum by (stage) (rate(mlops_predictions_total[5m])), 1e-9) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tỉ lệ lỗi dự báo ở {{ $labels.stage }} vượt ngưỡng 5%"
+      - alert: MLOpsPostgresNotReady
+        expr: kube_statefulset_status_replicas_ready{statefulset="dt11-postgres"} < 1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL StatefulSet tại namespace {{ $labels.namespace }} không sẵn sàng"

@@ -149,6 +149,7 @@ class StudentGradebookDetail(StudentGradebookRow):
 class HealthResponse(BaseModel):
     status: str
     environment: str
+    db_connected: bool
     model_loaded: bool
     stages_loaded: dict[str, bool]
     model_version: str

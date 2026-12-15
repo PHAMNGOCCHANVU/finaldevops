@@ -2,9 +2,15 @@ apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: dt11-mlops-monitor
+  namespace: monitoring
   labels:
     release: monitoring
 spec:
+  namespaceSelector:
+    matchNames:
+      - dt11-dev
+      - dt11-staging
+      - dt11-prod
   selector:
     matchLabels:
       app: dt11-mlops

@@ -12,3 +12,10 @@ patches:
       - op: replace
         path: /data/APP_ENV
         value: "dev"
+  - target:
+      kind: Ingress
+      name: dt11-mlops
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: "dev.dt11-mlops.lab.local"

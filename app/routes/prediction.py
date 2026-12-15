@@ -1,12 +1,13 @@
-import sqlite3
 import time
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.features import STAGE_FEATURES
 from app.db.database import (
     bulk_update_class_grades,
+    check_db_connection,
     create_student,
     get_student_gradebook,
     list_students_with_gradebooks,
@@ -31,13 +32,18 @@ router = APIRouter()
 @router.get("/health", response_model=HealthResponse, tags=["System"])
 def health_check():
     model_service.record_health()
-    return {
-        "status": "ok",
+    db_ok = check_db_connection()
+    payload = {
+        "status": "ok" if db_ok else "degraded",
         "environment": settings.APP_ENV,
+        "db_connected": db_ok,
         "model_loaded": model_service.all_stages_loaded(),
         "stages_loaded": model_service.stages_loaded_map(),
         "model_version": model_service.model_version,
     }
+    if not db_ok:
+        return JSONResponse(status_code=503, content=payload)
+    return payload
 
 
 @router.get("/model-info", response_model=ModelInfoResponse, tags=["Model"])
@@ -119,7 +125,7 @@ def add_student(request: StudentCreateRequest):
             "stage1", time.perf_counter() - t0, error=False
         )
         return detail
-    except sqlite3.IntegrityError:
+    except IntegrityError:
         raise HTTPException(
             status_code=409,
             detail=f"Mã học sinh '{request.student_code}' đã tồn tại",

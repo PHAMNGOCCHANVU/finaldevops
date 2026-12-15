@@ -18,4 +18,11 @@ patches:
     patch: |-
       - op: replace
         path: /spec/replicas
-        value: 2
+        value: 1
+  - target:
+      kind: Ingress
+      name: dt11-mlops
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: "staging.dt11-mlops.lab.local"

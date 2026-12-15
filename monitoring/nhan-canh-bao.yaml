@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nhan-canh-bao
+  namespace: monitoring
+  labels:
+    app: nhan-canh-bao
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nhan-canh-bao
+  template:
+    metadata:
+      labels:
+        app: nhan-canh-bao
+    spec:
+      containers:
+        - name: webhook
+          image: mendhak/http-https-echo:31
+          env:
+            - name: HTTP_PORT
+              value: "8080"
+          ports:
+            - containerPort: 8080
+              name: http
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nhan-canh-bao
+  namespace: monitoring
+spec:
+  selector:
+    app: nhan-canh-bao
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

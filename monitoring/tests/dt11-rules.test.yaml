@@ -1,0 +1,30 @@
+rule_files:
+  - dt11-rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'mlops_model_loaded{model_version="v2-multistage",stage="stage2"}'
+        values: '0 0 0'
+      - series: 'mlops_predictions_total{model_version="v2-multistage",stage="stage1",status="success"}'
+        values: '0+10x6'
+      - series: 'mlops_predictions_total{model_version="v2-multistage",stage="stage1",status="error"}'
+        values: '0+2x6'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: MLOpsModelStageNotLoaded
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              model_version: v2-multistage
+              stage: stage2
+            exp_annotations:
+              summary: "Model stage stage2 chưa được nạp thành công"
+      - eval_time: 5m
+        alertname: MLOpsHighPredictionErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              stage: stage1
+            exp_annotations:
+              summary: "Tỉ lệ lỗi dự báo ở stage1 vượt ngưỡng 5%"

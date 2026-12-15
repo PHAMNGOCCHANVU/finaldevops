@@ -23,26 +23,50 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - dt11-mlops
+                topologyKey: kubernetes.io/hostname
       containers:
         - name: api
           image: zxuanreal/dt11-mlops-app:latest
           imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: http
               containerPort: 8000
           envFrom:
             - configMapRef:
                 name: dt11-mlops-config
-          volumeMounts:
-            - name: sqlite-data
-              mountPath: /srv/data
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dt11-mlops-secret
+                  key: DATABASE_URL
           resources:
             requests:
               cpu: "100m"
-              memory: "256Mi"
+              memory: "192Mi"
             limits:
-              cpu: "500m"
-              memory: "512Mi"
+              cpu: "300m"
+              memory: "384Mi"
           livenessProbe:
             httpGet:
               path: /health
@@ -55,7 +79,3 @@ spec:
               port: http
             initialDelaySeconds: 3
             periodSeconds: 5
-      volumes:
-        - name: sqlite-data
-          persistentVolumeClaim:
-            claimName: dt11-mlops-data-pvc
