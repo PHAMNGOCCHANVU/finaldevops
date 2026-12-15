@@ -60,6 +60,9 @@ deploy/**/secret.yaml
 .vagrant/
 .terraform/
 .kube/
+infra/.k3s-token
+infra/kubeconfig
+*.tar
 
 # Logs & temp files
 *.log
