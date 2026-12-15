@@ -40,8 +40,11 @@ build_and_push_image:
 deploy_staging:
   stage: deploy
   image: bitnami/kubectl:1.31
+  tags:
+    - k3s-local
   script:
     - kubectl apply -k deploy/overlays/staging
+    - kubectl -n dt11-staging set image deployment/dt11-mlops-app api="$IMAGE_NAME:$IMAGE_TAG"
     - kubectl -n dt11-staging rollout status deployment/dt11-mlops-app --timeout=120s
   environment:
     name: staging
@@ -51,8 +54,11 @@ deploy_staging:
 deploy_production:
   stage: deploy
   image: bitnami/kubectl:1.31
+  tags:
+    - k3s-local
   script:
     - kubectl apply -k deploy/overlays/prod
+    - kubectl -n dt11-prod set image deployment/dt11-mlops-app api="$IMAGE_NAME:$IMAGE_TAG"
     - kubectl -n dt11-prod rollout status deployment/dt11-mlops-app --timeout=120s
   environment:
     name: production

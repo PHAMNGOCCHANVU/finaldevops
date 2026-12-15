@@ -118,3 +118,24 @@ kubectl -n dt11-prod rollout status deployment/dt11-mlops-app
 # Quay lui (Rollback) nếu phát hiện lỗi
 kubectl -n dt11-prod rollout undo deployment/dt11-mlops-app
 ```
+
+---
+
+## 7. Kết nối GitLab Runner cục bộ (`k3s-local`) cho CD tự động
+Hai job `deploy_staging` và `deploy_production` trong `.gitlab-ci.yml` gắn tag `k3s-local` và tự động cập nhật image tag theo `$CI_COMMIT_SHORT_SHA`. Để GitLab CI/CD triển khai được vào cụm k3s cục bộ (`192.168.56.30`):
+
+1. **Cài & đăng ký GitLab Runner trên `k3s-server` (hoặc máy Windows host):**
+   ```bash
+   # Trên k3s-server (executor docker hoặc shell)
+   curl -L https://packages.gitlab.com/install/repositories/runner/gitlab-runner/script.deb.sh | sudo bash
+   sudo apt-get install -y gitlab-runner
+   sudo gitlab-runner register \
+     --url "https://gitlab.com/" \
+     --token "<RUNNER_TOKEN_TU_GITLAB>" \
+     --executor "docker" \
+     --docker-image "bitnami/kubectl:1.31" \
+     --tag-list "k3s-local"
+   ```
+2. **Cấu hình GitLab CI/CD Variables** (trong *Settings → CI/CD → Variables*):
+   - `DOCKERHUB_USER`, `DOCKERHUB_TOKEN` (Mask & Protect): đẩy image lên Docker Hub.
+   - `KUBECONFIG` (kiểu **File**, nội dung lấy từ `infra/kubeconfig` trỏ về `https://192.168.56.30:6443`): giúp job `deploy_staging` / `deploy_production` kết nối được tới API Server của k3s.
