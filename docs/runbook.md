@@ -17,7 +17,33 @@ curl -s http://localhost:8000/students | head -c 300
 
 ---
 
-## 2. Dựng cụm Kubernetes k3s 3 Node (Vagrant + VirtualBox)
+## 2. Dựng cụm Kubernetes k3s 3 Node
+
+### Cách A (Khuyên dùng trên Windows có Docker Desktop / Hyper-V): Cụm k3s 3 Node bằng `k3d`
+```powershell
+# Tạo cụm k3s 3 node (1 server + 2 agent) và ánh xạ cổng 80 qua Traefik LoadBalancer
+k3d cluster create dt11 --servers 1 --agents 2 -p "80:80@loadbalancer" --wait
+
+# Xuất kubeconfig (đổi host.docker.internal sang 127.0.0.1 để kubectl & GitLab Runner kết nối ổn định)
+$kc = (k3d kubeconfig get dt11 | Out-String) -replace "https://host\.docker\.internal:", "https://127.0.0.1:"
+[System.IO.File]::WriteAllText("D:\finaldevops\infra\kubeconfig", $kc, [System.Text.UTF8Encoding]::new($false))
+$env:KUBECONFIG = "D:\finaldevops\infra\kubeconfig"
+kubectl get nodes -o wide
+
+# Build & import image trực tiếp vào cụm k3d (tùy chọn khi demo offline)
+docker build -t zxuanreal/dt11-mlops-app:latest .
+k3d image import zxuanreal/dt11-mlops-app:latest -c dt11
+```
+
+Thêm ánh xạ tên miền vào tệp `hosts` của Windows (`C:\Windows\System32\drivers\etc\hosts`):
+```text
+127.0.0.1 dev.dt11-mlops.lab.local
+127.0.0.1 staging.dt11-mlops.lab.local
+127.0.0.1 dt11-mlops.lab.local
+127.0.0.1 grafana.lab.local
+```
+
+### Cách B: Cụm k3s 3 Node bằng Vagrant + VirtualBox *(yêu cầu máy không bật Hyper-V/WSL2)*
 Từ thư mục `infra/`:
 ```bash
 cd infra
@@ -34,13 +60,7 @@ vagrant ssh k3s-agent2 -c "sudo bash /vagrant/scripts/install-agent.sh 192.168.5
 bash scripts/import-image.sh
 ```
 
-Thêm ánh xạ tên miền vào tệp `hosts` của Windows (`C:\Windows\System32\drivers\etc\hosts`):
-```text
-192.168.56.30 dev.dt11-mlops.lab.local
-192.168.56.30 staging.dt11-mlops.lab.local
-192.168.56.30 dt11-mlops.lab.local
-192.168.56.30 grafana.lab.local
-```
+Nếu dùng Vagrant/VirtualBox, trỏ các tên miền ở trên về `192.168.56.30` trong tệp `hosts`.
 
 ---
 
