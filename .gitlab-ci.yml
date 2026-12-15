@@ -10,36 +10,36 @@ variables:
 
 unit_and_model_test:
   stage: test
-  image: python:3.11-slim
+  tags:
+    - k3s-local
   script:
-    - pip install --no-cache-dir -r app/requirements.txt
+    - python -m pip install --no-cache-dir -r app/requirements.txt
     - python -W ignore::UserWarning:sklearn scripts/train_stages.py
-    - pytest -v -W ignore::UserWarning:sklearn app/tests
+    - python -m pytest -v -W ignore::UserWarning:sklearn app/tests
 
 container_security_scan:
   stage: security
-  image:
-    name: aquasec/trivy:latest
-    entrypoint: [""]
+  tags:
+    - k3s-local
   script:
-    - trivy config --exit-code 1 --severity HIGH,CRITICAL Dockerfile deploy/
+    - docker run --rm -v "${PWD}:/src" aquasec/trivy:latest config --exit-code 1 --severity HIGH,CRITICAL /src/Dockerfile
+    - docker run --rm -v "${PWD}:/src" aquasec/trivy:latest config --exit-code 1 --severity HIGH,CRITICAL /src/deploy
 
 build_and_push_image:
   stage: build
-  image: docker:27.3
-  services:
-    - docker:27.3-dind
+  tags:
+    - k3s-local
   script:
-    - docker build -t "$IMAGE_NAME:$IMAGE_TAG" -t "$IMAGE_NAME:latest" .
-    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USER" --password-stdin
-    - docker push "$IMAGE_NAME:$IMAGE_TAG"
-    - docker push "$IMAGE_NAME:latest"
+    - docker build -t "$($env:IMAGE_NAME):$($env:IMAGE_TAG)" -t "$($env:IMAGE_NAME):latest" .
+    - $env:DOCKERHUB_TOKEN | docker login -u $env:DOCKERHUB_USER --password-stdin
+    - docker push "$($env:IMAGE_NAME):$($env:IMAGE_TAG)"
+    - docker push "$($env:IMAGE_NAME):latest"
+    - k3d image import "$($env:IMAGE_NAME):$($env:IMAGE_TAG)" -c dt11
   only:
     - main
 
 deploy_staging:
   stage: deploy
-  image: bitnami/kubectl:1.31
   tags:
     - k3s-local
   script:
@@ -53,7 +53,6 @@ deploy_staging:
 
 deploy_production:
   stage: deploy
-  image: bitnami/kubectl:1.31
   tags:
     - k3s-local
   script:
