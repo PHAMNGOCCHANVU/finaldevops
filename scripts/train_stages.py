@@ -4,7 +4,7 @@ Usage:
     python scripts/train_stages.py
 """
 
-from __future__ import annotations
+
 
 import csv
 import json
