@@ -31,8 +31,8 @@ $env:KUBECONFIG = "D:\finaldevops\infra\kubeconfig"
 kubectl get nodes -o wide
 
 # Build & import image trực tiếp vào cụm k3d (tùy chọn khi demo offline)
-docker build -t zxuanreal/dt11-mlops-app:latest .
-k3d image import zxuanreal/dt11-mlops-app:latest -c dt11
+docker build -t phamngocchanvu/dt11-mlops-app:latest .
+k3d image import phamngocchanvu/dt11-mlops-app:latest -c dt11
 ```
 
 Thêm ánh xạ tên miền vào tệp `hosts` của Windows (`C:\Windows\System32\drivers\etc\hosts`):
@@ -132,7 +132,7 @@ cat backup_dt11_prod.sql | kubectl -n dt11-prod exec -i dt11-postgres-0 -- \
 ## 6. Thao tác Rolling Update & Rollback
 ```bash
 # Cập nhật phiên bản image mới không gián đoạn
-kubectl -n dt11-prod set image deployment/dt11-mlops-app api=zxuanreal/dt11-mlops-app:v2
+kubectl -n dt11-prod set image deployment/dt11-mlops-app api=phamngocchanvu/dt11-mlops-app:v2
 kubectl -n dt11-prod rollout status deployment/dt11-mlops-app
 
 # Quay lui (Rollback) nếu phát hiện lỗi

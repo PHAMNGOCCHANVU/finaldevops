@@ -5,7 +5,7 @@ SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 INFRA_DIR=$(cd "$SCRIPT_DIR/.." && pwd)
 REPO_ROOT=$(cd "$INFRA_DIR/.." && pwd)
 
-IMAGE="${IMAGE:-zxuanreal/dt11-mlops-app:latest}"
+IMAGE="${IMAGE:-${DOCKERHUB_USER:-phamngocchanvu}/dt11-mlops-app:latest}"
 TAR_NAME="dt11-mlops-app.tar"
 TAR_HOST="$INFRA_DIR/$TAR_NAME"
 

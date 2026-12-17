@@ -5,7 +5,7 @@ stages:
   - deploy
 
 variables:
-  IMAGE_NAME: "zxuanreal/dt11-mlops-app"
+  IMAGE_NAME: "$DOCKERHUB_USER/dt11-mlops-app"
   IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"
 
 unit_and_model_test:
