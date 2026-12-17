@@ -13,8 +13,7 @@ unit_and_model_test:
       tags:
         - k3s-local
       variables:
-        PYTHONWARNINGS:
-        "ignore::UserWarning:sklearn.utils.parallel,ignore::DeprecationWarning:joblib"
+        PYTHONWARNINGS: "ignore::UserWarning:sklearn.utils.parallel,ignore::DeprecationWarning:joblib"
       script:
         - python -m pip install --no-cache-dir -r app/requirements.txt
         - python scripts/train_stages.py
