@@ -90,7 +90,7 @@ def build_stage_pipeline(stage: str) -> Pipeline:
         class_weight="balanced",
         bootstrap=True,
         random_state=RANDOM_STATE,
-        n_jobs=-1,
+        n_jobs=1,
     )
     return Pipeline(
         [

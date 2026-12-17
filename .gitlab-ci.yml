@@ -13,6 +13,7 @@ unit_and_model_test:
       tags:
         - k3s-local
       variables:
+        PIP_DISABLE_PIP_VERSION_CHECK: "1"
         PYTHONWARNINGS: "ignore::UserWarning:sklearn.utils.parallel,ignore::DeprecationWarning:joblib"
       script:
         - python -m pip install --no-cache-dir -r app/requirements.txt
