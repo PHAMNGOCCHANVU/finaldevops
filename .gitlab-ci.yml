@@ -17,7 +17,6 @@ unit_and_model_test:
         PYTHONWARNINGS: "ignore::UserWarning:sklearn.utils.parallel,ignore::DeprecationWarning:joblib"
       script:
         - python -m pip install --no-cache-dir -r app/requirements.txt
-        - python scripts/train_stages.py
         - python -m pytest -v -W "ignore::UserWarning" -W "ignore::DeprecationWarning" app/tests
 
 container_security_scan:

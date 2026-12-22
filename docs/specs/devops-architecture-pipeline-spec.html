@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đặc tả Kiến trúc DevOps, Kết nối Thành phần &amp; Pipeline CI/CD — DT11 MLOps</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --stage1: #7c3aed;
+      --stage2: #0284c7;
+      --stage3: #059669;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    .layout {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .toc {
+        position: static !important;
+      }
+    }
+
+    .toc {
+      position: sticky;
+      top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .toc h2 {
+      font-size: 0.88rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc li {
+      margin-bottom: 6px;
+    }
+
+    .toc a {
+      display: block;
+      padding: 6px 10px;
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.91rem;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .toc a:hover {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      min-width: 0;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #0f766e 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 1.68rem;
+      line-height: 1.25;
+    }
+
+    .hero p {
+      margin: 0;
+      color: #dbeafe;
+      font-size: 0.98rem;
+    }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+    }
+
+    section.card h2 {
+      margin: 0 0 14px;
+      font-size: 1.25rem;
+      color: var(--text);
+      border-bottom: 2px solid var(--surface-alt);
+      padding-bottom: 8px;
+    }
+
+    section.card h3 {
+      margin: 18px 0 8px;
+      font-size: 1.04rem;
+      color: #1e293b;
+    }
+
+    p {
+      margin: 8px 0 12px;
+    }
+
+    code {
+      font-family: Consolas, "Cascadia Code", Menlo, monospace;
+      font-size: 0.87em;
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #0f172a;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      margin: 10px 0 14px;
+    }
+
+    .callout {
+      border-left: 4px solid var(--primary);
+      background: var(--primary-soft);
+      padding: 12px 16px;
+      border-radius: 0 10px 10px 0;
+      margin: 12px 0;
+      font-size: 0.95rem;
+    }
+
+    .callout.warn {
+      border-left-color: var(--warn);
+      background: var(--warn-soft);
+    }
+
+    .callout.accent {
+      border-left-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    .kpi {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: var(--surface-alt);
+    }
+
+    .kpi .label {
+      font-size: 0.81rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .kpi .value {
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin: 4px 0;
+      color: var(--text);
+    }
+
+    .kpi .sub {
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 16px;
+      font-size: 0.91rem;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    tr:nth-child(even) td {
+      background: #fcfdff;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .tag.p1 {
+      background: var(--stage1);
+    }
+
+    .tag.p2 {
+      background: var(--stage2);
+    }
+
+    .tag.p3 {
+      background: var(--stage3);
+    }
+
+    .tag.warn {
+      background: var(--warn);
+    }
+
+    .tag.dark {
+      background: #334155;
+    }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 12px;
+      margin: 12px 0 16px;
+    }
+
+    .qa-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .qa-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 15px 17px;
+      background: #ffffff;
+      border-top: 4px solid var(--primary);
+    }
+
+    .qa-box.green {
+      border-top-color: var(--stage3);
+    }
+
+    .qa-box.purple {
+      border-top-color: var(--stage1);
+    }
+
+    .qa-box.teal {
+      border-top-color: var(--accent);
+    }
+
+    .qa-box h4 {
+      margin: 0 0 8px;
+      font-size: 0.97rem;
+      color: #0f172a;
+    }
+
+    .qa-box p {
+      margin: 0;
+      font-size: 0.89rem;
+      color: var(--muted);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="layout">
+    <aside class="toc" aria-label="Mục lục tài liệu">
+      <h2>Mục lục DevOps</h2>
+      <ul>
+        <li><a href="#khai-niem">1. Hệ thống Khái niệm DevOps &amp; MLOps</a></li>
+        <li><a href="#kien-truc">2. Kiến trúc Tổng thể 6 Tầng</a></li>
+        <li><a href="#ket-noi">3. Kết nối &amp; Luồng Dữ liệu</a></li>
+        <li><a href="#pipeline">4. Pipeline CI/CD (.gitlab-ci.yml)</a></li>
+        <li><a href="#sre-sec">5. DevSecOps, Sẵn sàng cao &amp; Giám sát</a></li>
+        <li><a href="#rubric-qa">6. Rubric A.2.6 &amp; Hỏi đáp Bảo vệ</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <header class="hero">
+        <div class="hero-meta">
+          <span class="badge">DT11 — MLOps: Dự báo kết quả học tập ★</span>
+          <span class="badge">COMP1704 – Nhập môn DevOps</span>
+          <span class="badge">Cụm k3d / k3s 3 Node</span>
+          <span class="badge">GitLab CI/CD + Prometheus &amp; Grafana</span>
+        </div>
+        <h1>Đặc tả Kiến trúc DevOps, Kết nối Thành phần &amp; Pipeline CI/CD</h1>
+        <p>
+          Tổng hợp đầy đủ các khái niệm nền tảng, sơ đồ kiến trúc 6 tầng, cơ chế kết nối giữa
+          <strong>GitLab Runner (k3s-local)</strong>, <strong>Docker Hub</strong>, <strong>k3d/k3s 3 node</strong>,
+          <strong>Stateless FastAPI + PostgreSQL 16</strong> và stack giám sát <strong>Prometheus / Alertmanager / Grafana</strong>.
+        </p>
+      </header>
+
+      <!-- 1. KHÁI NIỆM -->
+      <section id="khai-niem" class="card">
+        <h2>1. Hệ thống Khái niệm DevOps &amp; MLOps Áp dụng trong Đồ án</h2>
+        <p>
+          Đồ án DT11 kết hợp quy trình tự động hóa phát hành phần mềm (<strong>DevOps</strong>) với vòng đời mô hình
+          học máy (<strong>MLOps</strong>) gồm 3 giai đoạn dự báo (<code>stage1 → stage2 → stage3</code>). Mỗi khái niệm
+          lý thuyết trong học phần đều được ánh xạ thành cấu hình thực thi cụ thể trong kho mã:
+        </p>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="label">Continuous Integration (CI)</div>
+            <div class="value">Quality Gate kép</div>
+            <div class="sub">Tự động huấn luyện 3 model + <code>pytest</code> (7/7) + quét bảo mật <code>Trivy</code> trước khi build.</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Continuous Deployment (CD)</div>
+            <div class="value">Self-hosted Runner</div>
+            <div class="sub">Runner Windows tag <code>k3s-local</code> triển khai tự động lên <code>staging</code> và duyệt tay lên <code>prod</code>.</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Cloud-Native Stateless</div>
+            <div class="value">Tách App &amp; DB</div>
+            <div class="sub">FastAPI không giữ dữ liệu cục bộ; mọi trạng thái bảng điểm lưu tập trung về PostgreSQL 16.</div>
+          </div>
+          <div class="kpi">
+            <div class="label">Observability (SRE)</div>
+            <div class="value">4 Tín hiệu vàng</div>
+            <div class="sub">Traffic, Errors, Latency, Saturation thu qua <code>/metrics</code> + cảnh báo <code>Alertmanager</code>.</div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Khái niệm</th>
+              <th>Bản chất &amp; Vai trò trong hệ thống</th>
+              <th>Minh chứng cụ thể trong kho mã</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Multi-stage Build &amp; Non-root</strong></td>
+              <td>Tách bước test (<code>pytest</code>) khỏi runtime image để giảm kích thước và bề mặt tấn công; container chạy bằng user thường <code>uid 10001</code> thay vì <code>root</code>.</td>
+              <td><code>Dockerfile</code>, <code>.dockerignore</code></td>
+            </tr>
+            <tr>
+              <td><strong>Dual-Backend ORM</strong></td>
+              <td><code>pytest</code> chạy bằng SQLite tạm (<code>tmp_path</code>) siêu nhanh trong CI; Docker Compose &amp; K8s dùng PostgreSQL 16 qua <code>SQLAlchemy 2.x + psycopg</code>.</td>
+              <td><code>app/db/database.py</code>, <code>app/requirements.txt</code></td>
+            </tr>
+            <tr>
+              <td><strong>Stateless Deployment vs. StatefulSet</strong></td>
+              <td>Pod FastAPI có thể tạo/hủy/scale ngang tự do (<code>Deployment</code>); PostgreSQL giữ danh tính mạng cố định <code>dt11-postgres-0</code> và ổ đĩa bền vững <code>2Gi</code> (<code>StatefulSet</code>).</td>
+              <td><code>deploy/base/deployment.yaml</code>, <code>postgres-statefulset.yaml</code></td>
+            </tr>
+            <tr>
+              <td><strong>Kustomize (Base + Overlays)</strong></td>
+              <td>Dùng chung 1 bộ manifest gốc (<code>base/</code>) và chỉ vá (<code>patch</code>) các điểm khác nhau cho <code>dev</code>, <code>staging</code>, <code>prod</code> để tránh lặp cấu hình.</td>
+              <td><code>deploy/base/</code>, <code>deploy/overlays/{dev,staging,prod}/</code></td>
+            </tr>
+            <tr>
+              <td><strong>podAntiAffinity &amp; HPA</strong></td>
+              <td><code>podAntiAffinity</code> ưu tiên rải Pod sang 2 worker node khác nhau; <code>HPA v2</code> tự co giãn từ <code>2 → 4</code> Pod khi CPU vượt <code>70%</code>.</td>
+              <td><code>deploy/base/deployment.yaml</code>, <code>deploy/overlays/prod/hpa.yaml</code></td>
+            </tr>
+            <tr>
+              <td><strong>RollingUpdate &amp; Rollback</strong></td>
+              <td>Cấu hình <code>maxSurge: 1</code>, <code>maxUnavailable: 0</code>: chỉ tắt Pod cũ sau khi Pod mới qua <code>readinessProbe</code>, đảm bảo 0 gián đoạn và quay lui tức thì bằng <code>rollout undo</code>.</td>
+              <td><code>deploy/base/deployment.yaml</code>, <code>docs/runbook.md</code></td>
+            </tr>
+            <tr>
+              <td><strong>ConfigMap &amp; Secret</strong></td>
+              <td>Tách cấu hình thường (<code>APP_ENV</code>, <code>MODEL_DIR</code>) sang <code>ConfigMap</code>; thông tin nhạy cảm (<code>DATABASE_URL</code>, mật khẩu DB) tạo ngoài Git qua K8s <code>Secret</code>.</td>
+              <td><code>deploy/base/configmap.yaml</code>, <code>secret.example.yaml</code>, <code>.gitignore</code></td>
+            </tr>
+            <tr>
+              <td><strong>Infrastructure as Code (IaC)</strong></td>
+              <td>Khai báo hạ tầng cụm 3 node tái lập được (<code>k3d</code> trên Docker Desktop hoặc <code>Vagrantfile</code> + script Bash cài <code>k3s</code> &amp; <code>Helm</code>).</td>
+              <td><code>infra/Vagrantfile</code>, <code>infra/scripts/</code>, <code>monitoring/scripts/</code></td>
+            </tr>
+            <tr>
+              <td><strong>Monitoring &amp; Alerting as Code</strong></td>
+              <td>Tự động phát hiện target qua <code>ServiceMonitor</code>, định nghĩa dashboard Grafana qua <code>ConfigMap</code>, kiểm thử luật cảnh báo trước khi chạy thật bằng <code>promtool</code>.</td>
+              <td><code>monitoring/servicemonitor.yaml</code>, <code>prometheus-rules.yaml</code>, <code>tests/</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 2. KIẾN TRÚC TỔNG THỂ -->
+      <section id="kien-truc" class="card">
+        <h2>2. Kiến trúc Tổng thể 6 Tầng của Hệ thống DT11</h2>
+        <p>
+          Kiến trúc được thiết kế theo mô hình phân tầng rõ ràng: từ tầng phát triển &amp; CI/CD bên ngoài cụm, đi vào
+          cổng điều phối <strong>Traefik Ingress</strong> của cụm Kubernetes 3 node (<code>1 server + 2 agent</code>),
+          phân tách thành 3 môi trường độc lập cùng 1 namespace giám sát tập trung.
+        </p>
+
+        <div class="svg-wrap">
+          <svg viewBox="0 0 1000 470" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img"
+            aria-label="Sơ đồ Kiến trúc tổng thể 6 tầng đồ án DT11 MLOps">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+              </marker>
+              <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8" />
+              </marker>
+              <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e" />
+              </marker>
+            </defs>
+
+            <!-- Tầng 1: GitLab & Runner & Registry -->
+            <rect x="20" y="14" width="290" height="72" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.8" />
+            <text x="165" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#9a3412">GitLab Repository (.gitlab-ci.yml)</text>
+            <text x="165" y="56" text-anchor="middle" font-size="10.5" fill="#7c2d12">Nhánh feat/* (CI) → Merge main (CI + CD)</text>
+            <text x="165" y="73" text-anchor="middle" font-size="10" fill="#9a3412">Biến: DOCKERHUB_USER, TOKEN, KUBECONFIG</text>
+
+            <rect x="355" y="14" width="295" height="72" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8" />
+            <text x="502" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">Windows Self-hosted Runner (k3s-local)</text>
+            <text x="502" y="56" text-anchor="middle" font-size="10.5" fill="#1e40af">train_stages → pytest → Trivy → Docker Build</text>
+            <text x="502" y="73" text-anchor="middle" font-size="10" fill="#334155">Shell Executor (PowerShell) · kubectl &amp; k3d</text>
+
+            <rect x="695" y="14" width="285" height="72" rx="10" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8" />
+            <text x="837" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#115e59">Docker Hub Registry</text>
+            <text x="837" y="56" text-anchor="middle" font-size="10.5" fill="#134e4a">phamngocchanvu/dt11-mlops-app</text>
+            <text x="837" y="73" text-anchor="middle" font-size="10" fill="#134e4a">Tags: $CI_COMMIT_SHORT_SHA &amp; :latest</text>
+
+            <line x1="310" y1="50" x2="353" y2="50" stroke="#475569" stroke-width="1.8" marker-end="url(#arr)" />
+            <line x1="650" y1="50" x2="693" y2="50" stroke="#0f766e" stroke-width="1.8" marker-end="url(#arr-green)" />
+
+            <!-- Cụm Kubernetes 3 Node -->
+            <rect x="20" y="112" width="960" height="342" rx="14" fill="#f8fafc" stroke="#334155" stroke-width="2" />
+            <text x="40" y="136" font-size="13" font-weight="700" fill="#0f172a">
+              Cụm Kubernetes k3s 3 Node — k3d cluster "dt11" (1 Server + 2 Agents) / Vagrant 3 VM (4 vCPU · 7 GB RAM)
+            </text>
+
+            <!-- Server / Control Plane & Ingress -->
+            <rect x="38" y="152" width="270" height="284" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6" />
+            <text x="173" y="174" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Node 1: Server / Control Plane</text>
+            <text x="173" y="191" text-anchor="middle" font-size="10" fill="#475569">API Server :6443 / :51765 · HPA Controller</text>
+
+            <rect x="54" y="206" width="238" height="72" rx="8" fill="#ffffff" stroke="#60a5fa" stroke-width="1.5" />
+            <text x="173" y="227" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1d4ed8">Traefik Ingress Controller (:80)</text>
+            <text x="173" y="244" text-anchor="middle" font-size="10" fill="#334155">dev.dt11-mlops.lab.local</text>
+            <text x="173" y="258" text-anchor="middle" font-size="10" fill="#334155">staging.dt11-mlops.lab.local</text>
+            <text x="173" y="272" text-anchor="middle" font-size="10" fill="#334155">dt11-mlops.lab.local · grafana.lab.local</text>
+
+            <rect x="54" y="292" width="238" height="128" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5" />
+            <text x="173" y="313" text-anchor="middle" font-size="11.5" font-weight="700" fill="#115e59">Namespace: monitoring</text>
+            <text x="173" y="331" text-anchor="middle" font-size="10.2" fill="#134e4a">• kube-prometheus-stack (Helm)</text>
+            <text x="173" y="347" text-anchor="middle" font-size="10.2" fill="#134e4a">• Prometheus + ServiceMonitor (15s)</text>
+            <text x="173" y="363" text-anchor="middle" font-size="10.2" fill="#134e4a">• Grafana Sidecar (Dashboard JSON)</text>
+            <text x="173" y="379" text-anchor="middle" font-size="10.2" fill="#134e4a">• Alertmanager + PrometheusRule (4 luật)</text>
+            <text x="173" y="395" text-anchor="middle" font-size="10.2" fill="#134e4a">• Webhook: nhan-canh-bao (:8080)</text>
+
+            <!-- Worker Nodes: 3 Environments -->
+            <rect x="330" y="152" width="632" height="284" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="1.5" />
+            <text x="646" y="174" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">
+              Node 2 &amp; Node 3: Worker Nodes (agent-0 / agent-1) — Kustomize Multi-Environment
+            </text>
+
+            <!-- Dev -->
+            <rect x="348" y="190" width="186" height="230" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5" />
+            <text x="441" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b21b6">dt11-dev</text>
+            <rect x="360" y="224" width="162" height="58" rx="6" fill="#ffffff" stroke="#a78bfa" />
+            <text x="441" y="243" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4c1d95">FastAPI App (1 Pod)</text>
+            <text x="441" y="260" text-anchor="middle" font-size="9.8" fill="#475569">Stateless · uid 10001</text>
+            <text x="441" y="274" text-anchor="middle" font-size="9.5" fill="#64748b">APP_ENV=dev</text>
+            <rect x="360" y="294" width="162" height="54" rx="6" fill="#e0f2fe" stroke="#0284c7" />
+            <text x="441" y="313" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0369a1">PostgreSQL 16 (1 Pod)</text>
+            <text x="441" y="330" text-anchor="middle" font-size="9.8" fill="#0c4a6e">StatefulSet + PVC 2Gi</text>
+            <rect x="360" y="360" width="162" height="46" rx="6" fill="#fefce8" stroke="#ca8a04" />
+            <text x="441" y="380" text-anchor="middle" font-size="10" font-weight="700" fill="#854d0e">Secret + ConfigMap</text>
+            <text x="441" y="396" text-anchor="middle" font-size="9.5" fill="#713f12">Service :80 &amp; :5432</text>
+
+            <!-- Staging -->
+            <rect x="550" y="190" width="186" height="230" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5" />
+            <text x="643" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="#075985">dt11-staging</text>
+            <rect x="562" y="224" width="162" height="58" rx="6" fill="#ffffff" stroke="#38bdf8" />
+            <text x="643" y="243" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0369a1">FastAPI App (1 Pod)</text>
+            <text x="643" y="260" text-anchor="middle" font-size="9.8" fill="#475569">Auto CD khi merge main</text>
+            <text x="643" y="274" text-anchor="middle" font-size="9.5" fill="#64748b">APP_ENV=staging</text>
+            <rect x="562" y="294" width="162" height="54" rx="6" fill="#e0f2fe" stroke="#0284c7" />
+            <text x="643" y="313" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0369a1">PostgreSQL 16 (1 Pod)</text>
+            <text x="643" y="330" text-anchor="middle" font-size="9.8" fill="#0c4a6e">StatefulSet + PVC 2Gi</text>
+            <rect x="562" y="360" width="162" height="46" rx="6" fill="#fefce8" stroke="#ca8a04" />
+            <text x="643" y="380" text-anchor="middle" font-size="10" font-weight="700" fill="#854d0e">Secret + ConfigMap</text>
+            <text x="643" y="396" text-anchor="middle" font-size="9.5" fill="#713f12">Kiểm chứng trước prod</text>
+
+            <!-- Prod -->
+            <rect x="752" y="190" width="194" height="230" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+            <text x="849" y="211" text-anchor="middle" font-size="11.5" font-weight="700" fill="#065f46">dt11-prod (Production)</text>
+            <rect x="764" y="224" width="170" height="66" rx="6" fill="#ffffff" stroke="#10b981" stroke-width="1.5" />
+            <text x="849" y="242" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857">FastAPI App (HPA 2..4)</text>
+            <text x="849" y="258" text-anchor="middle" font-size="9.8" fill="#334155">Pod #1 (agent1) · Pod #2 (agent2)</text>
+            <text x="849" y="274" text-anchor="middle" font-size="9.5" fill="#059669">podAntiAffinity + Manual Gate</text>
+            <rect x="764" y="302" width="170" height="52" rx="6" fill="#e0f2fe" stroke="#0284c7" />
+            <text x="849" y="321" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0369a1">PostgreSQL 16 (1 Pod)</text>
+            <text x="849" y="338" text-anchor="middle" font-size="9.8" fill="#0c4a6e">StatefulSet + PVC 2Gi (uid 70)</text>
+            <rect x="764" y="364" width="170" height="44" rx="6" fill="#fefce8" stroke="#ca8a04" />
+            <text x="849" y="383" text-anchor="middle" font-size="10" font-weight="700" fill="#854d0e">Job tao-tai-dt11 (HPA Demo)</text>
+            <text x="849" y="398" text-anchor="middle" font-size="9.5" fill="#713f12">Bắn POST /predict → CPU &gt; 70%</text>
+
+            <!-- Control & Image Pull arrows -->
+            <line x1="502" y1="86" x2="180" y2="150" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#arr-blue)" />
+            <line x1="837" y1="86" x2="849" y2="188" stroke="#0f766e" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arr-green)" />
+            <line x1="292" y1="242" x2="346" y2="242" stroke="#1d4ed8" stroke-width="1.6" marker-end="url(#arr-blue)" />
+            <line x1="346" y1="320" x2="294" y2="335" stroke="#0f766e" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arr-green)" />
+          </svg>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Môi trường (Overlay)</th>
+              <th>Namespace</th>
+              <th>Tên miền Ingress (Traefik)</th>
+              <th>App Replicas &amp; HPA</th>
+              <th>Tài nguyên App (Req / Lim)</th>
+              <th>Database đi kèm</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="tag p1">dev</span></td>
+              <td><code>dt11-dev</code></td>
+              <td><code>dev.dt11-mlops.lab.local</code></td>
+              <td><code>1</code> (không HPA)</td>
+              <td><code>100m / 300m</code> CPU · <code>192Mi / 384Mi</code> RAM</td>
+              <td>1 <code>StatefulSet dt11-postgres</code> + PVC <code>2Gi</code></td>
+            </tr>
+            <tr>
+              <td><span class="tag p2">staging</span></td>
+              <td><code>dt11-staging</code></td>
+              <td><code>staging.dt11-mlops.lab.local</code></td>
+              <td><code>1</code> (tự động từ CD)</td>
+              <td><code>100m / 300m</code> CPU · <code>192Mi / 384Mi</code> RAM</td>
+              <td>1 <code>StatefulSet dt11-postgres</code> + PVC <code>2Gi</code></td>
+            </tr>
+            <tr>
+              <td><span class="tag p3">prod</span></td>
+              <td><code>dt11-prod</code></td>
+              <td><code>dt11-mlops.lab.local</code></td>
+              <td><code>2</code> (HPA <code>2..4</code> @ 70% CPU)</td>
+              <td><code>100m / 300m</code> CPU · <code>192Mi / 384Mi</code> RAM</td>
+              <td>1 <code>StatefulSet dt11-postgres</code> + PVC <code>2Gi</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 3. KẾT NỐI GIỮA CÁC THÀNH PHẦN -->
+      <section id="ket-noi" class="card">
+        <h2>3. Kết nối &amp; Luồng Dữ liệu giữa các Thành phần</h2>
+        <p>
+          Trong hệ thống đang chạy, mọi thành phần giao tiếp qua <strong>3 luồng tách biệt</strong>:
+          (1) Luồng truy cập người dùng (Request Path), (2) Luồng thu thập chỉ số &amp; cảnh báo (Observability Path),
+          và (3) Luồng điều khiển CI/CD (Control Path).
+        </p>
+
+        <div class="svg-wrap">
+          <svg viewBox="0 0 1000 355" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img"
+            aria-label="Sơ đồ 3 luồng kết nối giữa các thành phần">
+            <defs>
+              <marker id="m-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8" />
+              </marker>
+              <marker id="m-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e" />
+              </marker>
+              <marker id="m-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309" />
+              </marker>
+            </defs>
+
+            <!-- Luồng 1: Request Path -->
+            <text x="20" y="24" font-size="11.5" font-weight="700" fill="#1d4ed8">LUỒNG 1 — REQUEST PATH (TRÌNH DUYỆT → MODEL SERVING → POSTGRESQL)</text>
+
+            <rect x="20" y="38" width="145" height="68" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5" />
+            <text x="92" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">Browser / Client</text>
+            <text x="92" y="79" text-anchor="middle" font-size="9.5" fill="#334155">hosts → 127.0.0.1</text>
+            <text x="92" y="94" text-anchor="middle" font-size="9.5" fill="#334155">(hoặc 192.168.56.30)</text>
+
+            <rect x="205" y="38" width="165" height="68" rx="8" fill="#ffffff" stroke="#3b82f6" stroke-width="1.5" />
+            <text x="287" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">Traefik Ingress (:80)</text>
+            <text x="287" y="79" text-anchor="middle" font-size="9.5" fill="#475569">Định tuyến theo Host header</text>
+            <text x="287" y="94" text-anchor="middle" font-size="9.5" fill="#475569">Path: / (Prefix)</text>
+
+            <rect x="410" y="38" width="150" height="68" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5" />
+            <text x="485" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#854d0e">Service: dt11-mlops</text>
+            <text x="485" y="79" text-anchor="middle" font-size="9.5" fill="#713f12">ClusterIP :80 → :8000</text>
+            <text x="485" y="94" text-anchor="middle" font-size="9.5" fill="#713f12">Cân bằng tải đều các Pod</text>
+
+            <rect x="600" y="38" width="175" height="68" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.8" />
+            <text x="687" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">FastAPI Pods (:8000)</text>
+            <text x="687" y="77" text-anchor="middle" font-size="9.5" fill="#047857">Nạp 3 model .joblib vào RAM</text>
+            <text x="687" y="93" text-anchor="middle" font-size="9.5" fill="#334155">Đọc Secret DATABASE_URL</text>
+
+            <rect x="815" y="38" width="165" height="68" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.8" />
+            <text x="897" y="60" text-anchor="middle" font-size="11" font-weight="700" fill="#0369a1">dt11-postgres (:5432)</text>
+            <text x="897" y="77" text-anchor="middle" font-size="9.5" fill="#0c4a6e">pg_advisory_xact_lock</text>
+            <text x="897" y="93" text-anchor="middle" font-size="9.5" fill="#0c4a6e">StatefulSet + PVC 2Gi</text>
+
+            <line x1="165" y1="72" x2="203" y2="72" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#m-blue)" />
+            <line x1="370" y1="72" x2="408" y2="72" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#m-blue)" />
+            <line x1="560" y1="72" x2="598" y2="72" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#m-blue)" />
+            <line x1="775" y1="72" x2="813" y2="72" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#m-blue)" />
+
+            <!-- Luồng 2: Observability Path -->
+            <text x="20" y="146" font-size="11.5" font-weight="700" fill="#0f766e">LUỒNG 2 — OBSERVABILITY PATH (SCRAPE METRICS → DASHBOARD &amp; CẢNH BÁO)</text>
+
+            <rect x="20" y="160" width="185" height="68" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.5" />
+            <text x="112" y="183" text-anchor="middle" font-size="11" font-weight="700" fill="#115e59">ServiceMonitor (15s)</text>
+            <text x="112" y="200" text-anchor="middle" font-size="9.5" fill="#134e4a">Quét label app=dt11-mlops</text>
+            <text x="112" y="215" text-anchor="middle" font-size="9.5" fill="#134e4a">trên dev / staging / prod</text>
+
+            <rect x="245" y="160" width="190" height="68" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8" />
+            <text x="340" y="183" text-anchor="middle" font-size="11" font-weight="700" fill="#115e59">Prometheus Server</text>
+            <text x="340" y="200" text-anchor="middle" font-size="9.5" fill="#134e4a">Lưu chuỗi thời gian (3 ngày)</text>
+            <text x="340" y="215" text-anchor="middle" font-size="9.5" fill="#134e4a">Đánh giá 4 PrometheusRule</text>
+
+            <rect x="480" y="160" width="225" height="68" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5" />
+            <text x="592" y="183" text-anchor="middle" font-size="11" font-weight="700" fill="#115e59">Grafana (grafana.lab.local)</text>
+            <text x="592" y="200" text-anchor="middle" font-size="9.5" fill="#475569">Sidecar tự nạp ConfigMap</text>
+            <text x="592" y="215" text-anchor="middle" font-size="9.5" fill="#475569">label: grafana_dashboard="1"</text>
+
+            <rect x="745" y="160" width="235" height="68" rx="8" fill="#fef2f2" stroke="#b91c1c" stroke-width="1.5" />
+            <text x="862" y="183" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">Alertmanager → nhan-canh-bao</text>
+            <text x="862" y="200" text-anchor="middle" font-size="9.5" fill="#7f1d1d">Bắn Webhook JSON tới :8080</text>
+            <text x="862" y="215" text-anchor="middle" font-size="9.5" fill="#7f1d1d">khi lỗi &gt; 5% hoặc DB/Pod sập</text>
+
+            <line x1="205" y1="194" x2="243" y2="194" stroke="#0f766e" stroke-width="1.8" marker-end="url(#m-green)" />
+            <line x1="435" y1="194" x2="478" y2="194" stroke="#0f766e" stroke-width="1.8" marker-end="url(#m-green)" />
+            <line x1="435" y1="210" x2="743" y2="210" stroke="#b45309" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#m-warn)" />
+            <path d="M 687 106 L 687 128 L 112 128 L 112 158" fill="none" stroke="#0f766e" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#m-green)" />
+
+            <!-- Luồng 3: Control Path -->
+            <text x="20" y="268" font-size="11.5" font-weight="700" fill="#b45309">LUỒNG 3 — CONTROL PATH (GITLAB RUNNER → DOCKER HUB &amp; KUBE-APISERVER)</text>
+
+            <rect x="20" y="282" width="245" height="58" rx="8" fill="#fffbeb" stroke="#b45309" stroke-width="1.5" />
+            <text x="142" y="305" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">GitLab Runner (Windows)</text>
+            <text x="142" y="323" text-anchor="middle" font-size="9.5" fill="#78350f">Nạp file biến $KUBECONFIG</text>
+
+            <rect x="315" y="282" width="315" height="58" rx="8" fill="#fffbeb" stroke="#b45309" stroke-width="1.5" />
+            <text x="472" y="305" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">k3d / Docker Desktop &amp; Docker Hub</text>
+            <text x="472" y="323" text-anchor="middle" font-size="9.5" fill="#78350f">docker push + k3d image import -c dt11</text>
+
+            <rect x="680" y="282" width="300" height="58" rx="8" fill="#fffbeb" stroke="#b45309" stroke-width="1.5" />
+            <text x="830" y="305" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">k3s API Server (127.0.0.1:51765)</text>
+            <text x="830" y="323" text-anchor="middle" font-size="9.5" fill="#78350f">apply -k → set image → rollout status</text>
+
+            <line x1="265" y1="311" x2="313" y2="311" stroke="#b45309" stroke-width="1.8" marker-end="url(#m-warn)" />
+            <line x1="630" y1="311" x2="678" y2="311" stroke="#b45309" stroke-width="1.8" marker-end="url(#m-warn)" />
+          </svg>
+        </div>
+
+        <h3>Ma trận Kết nối chi tiết (Giao thức, Cổng &amp; Cơ chế xác thực)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Nguồn → Đích</th>
+              <th>Giao thức / Cổng</th>
+              <th>Cách định danh &amp; Kết nối</th>
+              <th>Mục đích</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Trình duyệt → Traefik Ingress</td>
+              <td><code>HTTP :80</code></td>
+              <td>File <code>hosts</code> Windows ánh xạ tên miền <code>*.dt11-mlops.lab.local</code> &amp; <code>grafana.lab.local</code> về <code>127.0.0.1</code> (k3d) hoặc <code>192.168.56.30</code> (VM)</td>
+              <td>Truy cập Web UI, Swagger <code>/docs</code>, <code>/health</code>, Grafana UI</td>
+            </tr>
+            <tr>
+              <td>Traefik → Service <code>dt11-mlops</code> → Pod App</td>
+              <td><code>HTTP :80 → :8000</code></td>
+              <td>Ingress <code>backend.service.name</code> + Selector <code>app: dt11-mlops</code></td>
+              <td>Phân phối request đều sang các Pod FastAPI sẵn sàng (Ready)</td>
+            </tr>
+            <tr>
+              <td>Pod FastAPI → <code>dt11-postgres</code></td>
+              <td><code>TCP :5432</code> (<code>psycopg</code>)</td>
+              <td>Biến <code>DATABASE_URL</code> lấy từ K8s <code>Secret dt11-mlops-secret</code> qua DNS nội bộ <code>dt11-postgres</code></td>
+              <td>Lưu sổ điểm 3 học kỳ, lịch sử dự báo, khóa <code>pg_advisory_xact_lock</code> khi seed</td>
+            </tr>
+            <tr>
+              <td>Kubelet → Pod App &amp; Pod Postgres</td>
+              <td><code>HTTP GET /health</code> &amp; <code>exec pg_isready</code></td>
+              <td><code>livenessProbe</code> / <code>readinessProbe</code></td>
+              <td><code>/health</code> chạy <code>SELECT 1</code>; trả <code>503</code> để ngắt traffic nếu mất DB</td>
+            </tr>
+            <tr>
+              <td>Prometheus → Pod App</td>
+              <td><code>HTTP GET /metrics</code> (15s)</td>
+              <td><code>ServiceMonitor</code> lọc 3 namespace <code>dt11-dev</code>, <code>dt11-staging</code>, <code>dt11-prod</code></td>
+              <td>Thu thập bộ đếm dự báo, histogram độ trễ và trạng thái nạp 3 model</td>
+            </tr>
+            <tr>
+              <td>GitLab Runner → Cụm k3d/k3s</td>
+              <td><code>HTTPS :51765</code> / <code>:6443</code></td>
+              <td>Biến GitLab <code>KUBECONFIG</code> (kiểu File, chứng chỉ TLS client) trỏ tới <code>127.0.0.1</code></td>
+              <td>Chạy <code>kubectl apply -k</code>, <code>set image</code>, <code>rollout status</code> từ xa</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 4. PIPELINE CI/CD -->
+      <section id="pipeline" class="card">
+        <h2>4. Quy trình Pipeline CI/CD (<code>.gitlab-ci.yml</code>)</h2>
+        <p>
+          Pipeline gồm <strong>4 giai đoạn (stages)</strong> và <strong>5 jobs</strong> chạy trên
+          <strong>Self-hosted Runner</strong> (tag <code>k3s-local</code>). Các stage kiểm thử &amp; bảo mật chạy trên
+          mọi nhánh; còn các stage đóng gói &amp; triển khai chỉ kích hoạt trên nhánh <code>main</code>.
+        </p>
+
+        <div class="svg-wrap">
+          <svg viewBox="0 0 1000 230" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img"
+            aria-label="Sơ đồ Pipeline 4 stage trong .gitlab-ci.yml">
+            <defs>
+              <marker id="p-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155" />
+              </marker>
+            </defs>
+
+            <!-- Stage 1 -->
+            <rect x="16" y="24" width="175" height="172" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.8" />
+            <text x="103" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#5b21b6">STAGE 1: test</text>
+            <text x="103" y="64" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">unit_and_model_test</text>
+            <text x="103" y="86" text-anchor="middle" font-size="9.5" fill="#334155">1. pip install (tắt check)</text>
+            <text x="103" y="103" text-anchor="middle" font-size="9.5" fill="#334155">2. train_stages.py</text>
+            <text x="103" y="119" text-anchor="middle" font-size="9.5" fill="#334155">(Gate: F1 s3 &gt; s2 &gt; s1)</text>
+            <text x="103" y="136" text-anchor="middle" font-size="9.5" fill="#334155">3. pytest app/tests (7/7)</text>
+            <rect x="30" y="156" width="147" height="26" rx="6" fill="#7c3aed" />
+            <text x="103" y="173" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">Mọi nhánh (MR + main)</text>
+
+            <!-- Stage 2 -->
+            <rect x="215" y="24" width="175" height="172" rx="10" fill="#fffbeb" stroke="#b45309" stroke-width="1.8" />
+            <text x="302" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">STAGE 2: security</text>
+            <text x="302" y="64" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">container_security_scan</text>
+            <text x="302" y="88" text-anchor="middle" font-size="9.5" fill="#334155">aquasec/trivy config scan</text>
+            <text x="302" y="105" text-anchor="middle" font-size="9.5" fill="#334155">Quét Dockerfile &amp; deploy/</text>
+            <text x="302" y="124" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b91c1c">--exit-code 1</text>
+            <text x="302" y="140" text-anchor="middle" font-size="9.5" fill="#334155">Chặn lỗi HIGH / CRITICAL</text>
+            <rect x="229" y="156" width="147" height="26" rx="6" fill="#b45309" />
+            <text x="302" y="173" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">Mọi nhánh (MR + main)</text>
+
+            <!-- Stage 3 -->
+            <rect x="414" y="24" width="180" height="172" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8" />
+            <text x="504" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">STAGE 3: build</text>
+            <text x="504" y="64" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">build_and_push_image</text>
+            <text x="504" y="88" text-anchor="middle" font-size="9.5" fill="#334155">1. docker build multi-stage</text>
+            <text x="504" y="105" text-anchor="middle" font-size="9.5" fill="#334155">2. docker push :$SHORT_SHA</text>
+            <text x="504" y="122" text-anchor="middle" font-size="9.5" fill="#334155">3. docker push :latest</text>
+            <text x="504" y="139" text-anchor="middle" font-size="9.5" fill="#1d4ed8">4. k3d image import -c dt11</text>
+            <rect x="430" y="156" width="148" height="26" rx="6" fill="#1d4ed8" />
+            <text x="504" y="173" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">Chỉ nhánh main</text>
+
+            <!-- Stage 4a: Staging -->
+            <rect x="618" y="24" width="175" height="172" rx="10" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.8" />
+            <text x="705" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#075985">STAGE 4: deploy</text>
+            <text x="705" y="64" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">deploy_staging</text>
+            <text x="705" y="88" text-anchor="middle" font-size="9.5" fill="#334155">kubectl apply -k overlays/staging</text>
+            <text x="705" y="106" text-anchor="middle" font-size="9.5" fill="#334155">set image → :$SHORT_SHA</text>
+            <text x="705" y="124" text-anchor="middle" font-size="9.5" fill="#334155">rollout status --timeout=120s</text>
+            <rect x="632" y="156" width="147" height="26" rx="6" fill="#0284c7" />
+            <text x="705" y="173" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">Tự động trên main</text>
+
+            <!-- Stage 4b: Production -->
+            <rect x="815" y="24" width="170" height="172" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2" />
+            <text x="900" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">STAGE 4: deploy</text>
+            <text x="900" y="64" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">deploy_production</text>
+            <text x="900" y="88" text-anchor="middle" font-size="9.5" fill="#334155">kubectl apply -k overlays/prod</text>
+            <text x="900" y="106" text-anchor="middle" font-size="9.5" fill="#334155">set image → :$SHORT_SHA</text>
+            <text x="900" y="124" text-anchor="middle" font-size="9.5" fill="#334155">rollout status --timeout=120s</text>
+            <rect x="829" y="156" width="142" height="26" rx="6" fill="#059669" />
+            <text x="900" y="173" text-anchor="middle" font-size="9.5" font-weight="700" fill="#ffffff">when: manual (Duyệt tay)</text>
+
+            <line x1="191" y1="110" x2="213" y2="110" stroke="#334155" stroke-width="1.8" marker-end="url(#p-arr)" />
+            <line x1="390" y1="110" x2="412" y2="110" stroke="#334155" stroke-width="1.8" marker-end="url(#p-arr)" />
+            <line x1="594" y1="110" x2="616" y2="110" stroke="#334155" stroke-width="1.8" marker-end="url(#p-arr)" />
+            <line x1="793" y1="110" x2="813" y2="110" stroke="#334155" stroke-width="1.8" marker-end="url(#p-arr)" />
+          </svg>
+        </div>
+
+        <h3>Các thiết kế quan trọng trong Pipeline</h3>
+        <ul>
+          <li>
+            <strong>Biến toàn cục &amp; tách biệt tài khoản:</strong>
+            <code>IMAGE_NAME: "$DOCKERHUB_USER/dt11-mlops-app"</code> tự động lấy username từ biến CI/CD trên GitLab
+            (<code>phamngocchanvu</code>), tránh lỗi <code>insufficient_scope</code> khi thành viên khác fork/chạy lại;
+            <code>IMAGE_TAG: "$CI_COMMIT_SHORT_SHA"</code> gắn dấu vết từng commit vào image.
+          </li>
+          <li>
+            <strong>Tối ưu hiệu năng &amp; log sạch ở <code>unit_and_model_test</code>:</strong>
+            Cấu hình <code>PIP_DISABLE_PIP_VERSION_CHECK: "1"</code> để bỏ qua kiểm tra bản pip mới;
+            đổi <code>RandomForestClassifier(n_jobs=1)</code> bên trong <code>RandomizedSearchCV(n_jobs=-1)</code>
+            tại <code>scripts/train_stages.py</code> để tránh tranh chấp CPU (nested parallelism) và triệt tiêu cảnh báo
+            <code>sklearn.utils.parallel</code>; truyền <code>-W "ignore::UserWarning" -W "ignore::DeprecationWarning"</code> cho <code>pytest</code>.
+          </li>
+          <li>
+            <strong>Vì sao sau khi merge vào <code>main</code> vẫn chạy lại CI test?</strong>
+            Merge tạo ra một <em>merge commit</em> mới trên <code>main</code>. Việc chạy lại <code>unit_and_model_test</code>
+            và <code>container_security_scan</code> đóng vai trò cổng chất lượng cuối cùng cho chính phiên bản sắp đưa
+            lên production, phòng xung đột logic khi gộp nhánh.
+          </li>
+          <li>
+            <strong>Đảm bảo K8s luôn kéo đúng phiên bản vừa build:</strong>
+            Ngay sau <code>kubectl apply -k</code>, hai job deploy gọi <code>kubectl set image ... api="$IMAGE_NAME:$IMAGE_TAG"</code>
+            (kèm bước <code>k3d image import</code> ngay ở job build) nên cụm luôn rolling update đúng image mới nhất.
+          </li>
+        </ul>
+      </section>
+
+      <!-- 5. DEVSECOPS, HA & MONITORING -->
+      <section id="sre-sec" class="card">
+        <h2>5. Bảo mật (DevSecOps), Sẵn sàng cao &amp; Giám sát (SRE)</h2>
+
+        <h3>5.1. Bảo mật nhiều lớp (DevSecOps)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Lớp bảo vệ</th>
+              <th>Cấu hình thực tế</th>
+              <th>Rủi ro được chặn</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Mã nguồn &amp; Git</strong></td>
+              <td><code>.gitignore</code> chặn <code>deploy/**/secret.yaml</code>, <code>.env</code>, <code>*.db</code>, <code>infra/kubeconfig</code>, <code>infra/.k3s-token</code>.</td>
+              <td>Lộ mật khẩu DB, token, chứng chỉ cụm lên Git.</td>
+            </tr>
+            <tr>
+              <td><strong>CI Quality Gate</strong></td>
+              <td><code>trivy config --exit-code 1 --severity HIGH,CRITICAL Dockerfile deploy/</code></td>
+              <td>Đẩy cấu hình thiếu securityContext hoặc thiếu resource limit lên cụm.</td>
+            </tr>
+            <tr>
+              <td><strong>Container FastAPI</strong></td>
+              <td><code>runAsNonRoot: true</code>, <code>runAsUser: 10001</code>, <code>readOnlyRootFilesystem: true</code> (chỉ cho ghi <code>emptyDir</code> tại <code>/tmp</code>), <code>allowPrivilegeEscalation: false</code>, <code>capabilities.drop: [ALL]</code>, <code>seccompProfile: RuntimeDefault</code>.</td>
+              <td>Chiếm quyền root hoặc ghi đè mã nguồn trong container nếu bị khai thác lỗ hổng.</td>
+            </tr>
+            <tr>
+              <td><strong>Container PostgreSQL</strong></td>
+              <td><code>runAsNonRoot: true</code>, <code>runAsUser: 70</code>, <code>fsGroup: 70</code> (đúng UID của user <code>postgres</code> trên Alpine), <code>PGDATA=/var/lib/postgresql/data/pgdata</code>.</td>
+              <td>Lỗi quyền ghi volume và chạy DB với quyền root.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>5.2. Tính sẵn sàng cao (HA), Sao lưu &amp; Giám sát</h3>
+        <ul>
+          <li>
+            <strong>Zero-downtime RollingUpdate &amp; Rollback:</strong> Deployment đặt <code>maxSurge: 1, maxUnavailable: 0</code>.
+            Khi triển khai bản lỗi, Pod mới không vượt qua <code>readinessProbe</code> (<code>GET /health</code> kiểm tra cả model lẫn <code>SELECT 1</code> DB),
+            nên Kubernetes giữ nguyên 2 Pod cũ đang chạy để phục vụ người dùng cho tới khi bạn chạy <code>kubectl -n dt11-prod rollout undo deployment/dt11-mlops-app</code>.
+          </li>
+          <li>
+            <strong>Sao lưu &amp; Khôi phục DB:</strong> Sử dụng <code>pg_dump</code> và <code>psql</code> trực tiếp qua
+            <code>kubectl -n dt11-prod exec dt11-postgres-0</code> (chi tiết trong <code>docs/runbook.md</code>).
+          </li>
+          <li>
+            <strong>4 Tín hiệu vàng &amp; Cảnh báo chủ động:</strong>
+            <ul>
+              <li><em>Traffic:</em> <code>rate(mlops_predictions_total[1m])</code> theo từng <code>stage1..3</code>.</li>
+              <li><em>Errors:</em> Tỉ lệ lỗi dự báo <code>status="error"</code>; luật <code>MLOpsHighPredictionErrorRate</code> cảnh báo khi vượt <code>5%</code> trong 2 phút.</li>
+              <li><em>Latency:</em> Thời gian suy luận trung bình theo stage từ <code>mlops_prediction_duration_seconds_sum</code>.</li>
+              <li><em>Saturation &amp; Availability:</em> HPA CPU Pod, <code>mlops_model_loaded</code>, cảnh báo <code>MLOpsServiceDown</code>, <code>MLOpsModelStageNotLoaded</code> và <code>MLOpsPostgresNotReady</code>.</li>
+              <li><em>Kiểm chứng offline &amp; tải:</em> <code>monitoring/tests/dt11-rules.test.yaml</code> kiểm thử logic rule bằng <code>promtool test rules</code>; <code>monitoring/tao-tai-job.yaml</code> mô phỏng tải để kiểm chứng HPA scale <code>2 → 4</code> Pod.</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <!-- 6. RUBRIC & Q&A -->
+      <section id="rubric-qa" class="card">
+        <h2>6. Đối chiếu Rubric A.2.6 &amp; Câu hỏi Vấn đáp Bảo vệ</h2>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Tiêu chí Rubric A.2.6 (CLO)</th>
+              <th>Yêu cầu mức Giỏi</th>
+              <th>Bằng chứng demo trực tiếp trên DT11</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Quy trình CI/CD (CLO 2)</strong></td>
+              <td>Pipeline xanh, cổng chất lượng chặn được bản lỗi.</td>
+              <td><code>unit_and_model_test</code> (<code>train_stages.py</code> + <code>pytest</code>) &amp; <code>container_security_scan</code> (<code>Trivy</code>) trong <code>.gitlab-ci.yml</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Phát hành &amp; cấu hình (CLO 2)</strong></td>
+              <td>Nhiều môi trường, triển khai tự động, bí mật tách khỏi Git.</td>
+              <td>Kustomize <code>dev/staging/prod</code>, <code>deploy_staging</code> tự động + <code>deploy_production</code> duyệt tay, <code>dt11-mlops-secret</code> tạo ngoài Git.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Đóng gói Docker (CLO 3)</strong></td>
+              <td>Multi-stage, <code>.dockerignore</code>, user thường, image gọn.</td>
+              <td><code>Dockerfile</code> 2 stage (<code>test</code> + <code>runtime</code>), user <code>appuser (uid 10001)</code>, kiểm chứng bằng <code>kubectl exec ... -- id</code>.</td>
+            </tr>
+            <tr>
+              <td><strong>4. Triển khai Kubernetes (CLO 3)</strong></td>
+              <td>Probe, requests/limits, Ingress, lưu trữ đúng loại.</td>
+              <td><code>/health</code> (kèm <code>SELECT 1</code>), <code>pg_isready</code>, Traefik Ingress riêng từng môi trường, <code>StatefulSet + PVC 2Gi</code> cho PostgreSQL.</td>
+            </tr>
+            <tr>
+              <td><strong>5. Vận hành &amp; điều phối (CLO 3)</strong></td>
+              <td>Rolling update/rollback, scaling, kiểm chứng sẵn sàng &amp; giám sát.</td>
+              <td>Đẩy bản lỗi → hệ thống vẫn sống → <code>rollout undo</code>; chạy <code>tao-tai-job.yaml</code> xem HPA <code>2 → 4</code> &amp; Grafana 4 tín hiệu vàng.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>6 Câu hỏi Phản biện Thường gặp &amp; Gợi ý Trả lời Ngắn gọn</h3>
+        <div class="qa-grid">
+          <div class="qa-box">
+            <h4>1. Vì sao nâng cấp từ SQLite sang PostgreSQL?</h4>
+            <p>
+              SQLite dùng PVC <code>ReadWriteOnce</code> buộc mọi Pod phải gom về 1 node để tránh lỗi <code>Multi-Attach</code> và dễ khóa file khi ghi đồng thời. PostgreSQL tách App thành 100% Stateless để rải đều 2 worker node và scale HPA mượt mà.
+            </p>
+          </div>
+          <div class="qa-box green">
+            <h4>2. Vì sao PostgreSQL dùng StatefulSet thay vì Deployment?</h4>
+            <p>
+              <code>StatefulSet</code> cấp tên định danh mạng ổn định (<code>dt11-postgres-0</code>) và gắn chặt từng Pod với đúng PVC <code>2Gi</code> qua <code>volumeClaimTemplates</code>, đảm bảo không mất dữ liệu hay ghi đè khi Pod khởi động lại.
+            </p>
+          </div>
+          <div class="qa-box purple">
+            <h4>3. Vì sao 2 Pod App khởi động cùng lúc không seed trùng dữ liệu?</h4>
+            <p>
+              Trong <code>init_db()</code>, khi dùng PostgreSQL, ứng dụng xin khóa giao dịch <code>pg_advisory_xact_lock(170411)</code> trước khi đếm bảng <code>students</code>. Pod thứ hai sẽ đợi Pod thứ nhất commit xong rồi mới kiểm tra và bỏ qua bước seed.
+            </p>
+          </div>
+          <div class="qa-box teal">
+            <h4>4. Vì sao <code>postgres-statefulset.yaml</code> dùng <code>uid 70</code>?</h4>
+            <p>
+              Trong image <code>postgres:16-alpine</code>, user hệ thống <code>postgres</code> có UID/GID mặc định là <code>70</code> (khác với <code>999</code> trên bản Debian). Đặt đúng <code>70</code> giúp mount PVC non-root không bị lỗi quyền ghi.
+            </p>
+          </div>
+          <div class="qa-box">
+            <h4>5. Vì sao cài Self-hosted Runner trên Windows?</h4>
+            <p>
+              Shared Runner của GitLab.com không truy cập được IP cụm cục bộ (<code>127.0.0.1</code> / <code>192.168.56.30</code>). Runner trên Windows không tốn RAM của node cụm, vẫn giữ cấu hình khi dựng lại cụm và điều phối thẳng qua <code>KUBECONFIG</code>.
+            </p>
+          </div>
+          <div class="qa-box green">
+            <h4>6. Vì sao đặt <code>n_jobs=1</code> cho RandomForest trong <code>train_stages.py</code>?</h4>
+            <p>
+              Vì bên ngoài đã có <code>RandomizedSearchCV(n_jobs=-1)</code> chia tiến trình song song theo từng fold/tham số. Đặt <code>n_jobs=1</code> ở lớp trong tránh tạo N×N luồng tranh chấp CPU và loại bỏ cảnh báo <code>sklearn.utils.parallel</code>.
+            </p>
+          </div>
+        </div>
+
+        <div class="callout accent">
+          <strong>Tài liệu liên quan trong kho mã:</strong>
+          Xem đặc tả chuyển đổi DB tại <code>docs/specs/system-design-postgresql-spec.html</code>, đặc tả mô hình ML đa giai đoạn tại
+          <code>docs/specs/multi-stage-supervised-learning-spec.html</code> và quy trình lệnh thực hành tại <code>docs/runbook.md</code>.
+        </div>
+      </section>
+
+      <footer>
+        Tài liệu Tổng hợp Kiến trúc DevOps &amp; Pipeline CI/CD — Dự án DT11 (COMP1704) · Lưu tại
+        <code>docs/specs/devops-architecture-pipeline-spec.html</code>
+      </footer>
+    </main>
+  </div>
+</body>
+
+</html>
